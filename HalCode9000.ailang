@@ -1366,8 +1366,8 @@ Function.CC_PrintMemoryReport {
 
 // Diagnostics copied out of the HTTP stream handle before it is closed.
 // Layout: [0..127] request-id, [128..511] curl error message. Allocated
-// lazily BEFORE Arena_ScratchBegin() in CC_RunTurn so it survives
-// Arena_ScratchEnd() (same rule as CCRunState.line_buf).
+// lazily BEFORE CC_ScratchBegin() in CC_RunTurn so it survives
+// CC_ScratchEnd() (same rule as CCRunState.line_buf).
 FixedPool.CCHttpDiag {
     "buf": Initialize=0, CanChange=True
 }
@@ -1510,6 +1510,33 @@ Function.CC_ParkTruncLine {
     }
 }
 
+// Memory taken between these two calls is gone after the second one. The
+// JSON parser keeps two stacks from its first use on. One that was made or
+// grown in between would point at freed memory, and the next parse would
+// write through it. So the parser gets fresh stacks here and its own back.
+FixedPool.CCScratch {
+    "jstk": Initialize=0, CanChange=True
+    "jkey": Initialize=0, CanChange=True
+}
+
+Function.CC_ScratchBegin {
+    Body: {
+        CCScratch.jstk = JStk.top
+        CCScratch.jkey = JKey.top
+        JStk.top = 0
+        JKey.top = 0
+        Arena_ScratchBegin()
+    }
+}
+
+Function.CC_ScratchEnd {
+    Body: {
+        Arena_ScratchEnd()
+        JStk.top = CCScratch.jstk
+        JKey.top = CCScratch.jkey
+    }
+}
+
 Function.CC_RunTurn {
     Output: Integer
     Body: {
@@ -1551,7 +1578,7 @@ Function.CC_RunTurn {
             IfCondition EqualTo(CCHttpDiag.buf, 0) ThenBlock: {
                 CCHttpDiag.buf = Allocate(512)
             }
-            Arena_ScratchBegin()
+            CC_ScratchBegin()
             body = Backend.BuildRequest(messages, tools)
             CC_LogStageMemory("AFTER_BUILD_REQUEST")
 
@@ -1583,7 +1610,7 @@ Function.CC_RunTurn {
             Deallocate(dbg_body_buf, Add(dbg_body_len, 1))
 
             IfCondition EqualTo(body, 0) ThenBlock: {
-                Arena_ScratchEnd()
+                CC_ScratchEnd()
                 BreakLoop
             }
             url = Backend.GetURL()
@@ -1613,7 +1640,7 @@ Function.CC_RunTurn {
 
             handle = HTTP.PostStream(url, headers, body, 10000, 900000)
             IfCondition EqualTo(handle, 0) ThenBlock: {
-                Arena_ScratchEnd()
+                CC_ScratchEnd()
                 CC_DebugLog("HTTP.PostStream FAILED (curl spawn error).\n")
                 UI.ChatTag("✗", "HTTP request failed (curl spawn)", 1)
                 CC_SleepAnimated(CC_RandomMs(retry_delay_ms))
@@ -1736,7 +1763,7 @@ Function.CC_RunTurn {
             HTTP.CloseStream(handle)
             Deallocate(sse_state, CCConst.SSE_STATE_SZ)
             Deallocate(body, Add(StringLength(body), 1))
-            Arena_ScratchEnd()
+            CC_ScratchEnd()
 
             // Check if the backend saw a finish_reason before the connection dropped
             IfCondition EqualTo(clean_stop, 0) ThenBlock: {
@@ -5078,10 +5105,12 @@ Function.CC_RunAgentMode {
             // Tool results are appended as role:"user" messages by
             // Backend.AppendToolResultsToHistory. If the last history entry
             // has role "user", the model made tool calls this round and needs
-            // another API call to process the results.
+            // another API call to process the results. After a failed turn
+            // the last entry is still the user's own message, so it is not
+            // a reason to go on.
             _am_msgs = History.GetMessagesArray()
             _am_cnt = History.Count()
-            IfCondition GreaterThan(_am_cnt, 0) ThenBlock: {
+            IfCondition And(NotEqual(turn_ok, 0), GreaterThan(_am_cnt, 0)) ThenBlock: {
                 _am_last_tag = JSON.ArrayGet(_am_msgs, Subtract(_am_cnt, 1))
                 _am_last_msg = JSON.AsObject(_am_last_tag)
                 IfCondition NotEqual(_am_last_msg, 0) ThenBlock: {
