@@ -74,7 +74,7 @@ Function.OpenAI.Init {
         OAIState.text_buf          = Allocate(OAIConst.TEXT_BUF_SZ)
         OAIState.reasoning_buf     = Allocate(OAIConst.TEXT_BUF_SZ)
         OAIState.reasoning_prev_buf = Allocate(OAIConst.TEXT_BUF_SZ)
-        SetByte(OAIState.reasoning_prev_buf, 0, 0)
+        WRMEM_8(OAIState.reasoning_prev_buf, 0, 0)
         OAIState.reasoning_prev_used = 0
         OAIState.tool_slots        = Allocate(Multiply(OAIConst.MAX_TOOLS, 32))
 
@@ -85,10 +85,10 @@ Function.OpenAI.Init {
             name_ptr = Allocate(128)
             args_ptr = Allocate(OAIConst.ARGS_BUF_SZ)
 
-            StoreValue(Add(slot, 0), id_ptr)
-            StoreValue(Add(slot, 8), name_ptr)
-            StoreValue(Add(slot, 16), args_ptr)
-            StoreValue(Add(slot, 24), 0)
+            WRMEM_64(Add(slot, 0), id_ptr)
+            WRMEM_64(Add(slot, 8), name_ptr)
+            WRMEM_64(Add(slot, 16), args_ptr)
+            WRMEM_64(Add(slot, 24), 0)
 
             i = Add(i, 1)
         }
@@ -151,7 +151,7 @@ Function.OpenAI.GetToolName {
     Body: {
         IfCondition GreaterEqual(i, OAIConst.MAX_TOOLS) ThenBlock: { ReturnValue(0) }
         slot = Add(OAIState.tool_slots, Multiply(i, 32))
-        ReturnValue(Dereference(Add(slot, 8)))
+        ReturnValue(RDMEM_64(Add(slot, 8)))
     }
 }
 
@@ -161,7 +161,7 @@ Function.OpenAI.GetToolId {
     Body: {
         IfCondition GreaterEqual(i, OAIConst.MAX_TOOLS) ThenBlock: { ReturnValue(0) }
         slot = Add(OAIState.tool_slots, Multiply(i, 32))
-        ReturnValue(Dereference(Add(slot, 0)))
+        ReturnValue(RDMEM_64(Add(slot, 0)))
     }
 }
 
@@ -266,10 +266,10 @@ Function.OpenAI_ParseToolCallDelta {
         }
 
         slot = Add(OAIState.tool_slots, Multiply(idx, 32))
-        id_ptr = Dereference(Add(slot, 0))
-        name_ptr = Dereference(Add(slot, 8))
-        args_ptr = Dereference(Add(slot, 16))
-        args_used = Dereference(Add(slot, 24))
+        id_ptr = RDMEM_64(Add(slot, 0))
+        name_ptr = RDMEM_64(Add(slot, 8))
+        args_ptr = RDMEM_64(Add(slot, 16))
+        args_used = RDMEM_64(Add(slot, 24))
 
         id_str = JSON.GetString(tc, "id")
         IfCondition NotEqual(id_str, 0) ThenBlock: {
@@ -278,12 +278,12 @@ Function.OpenAI_ParseToolCallDelta {
             len = StringLength(id_str)
             WhileLoop LessThan(i, len) {
                 IfCondition LessThan(i_used, 127) ThenBlock: {
-                    SetByte(id_ptr, i_used, GetByte(id_str, i))
+                    WRMEM_8(id_ptr, i_used, RDMEM_8(id_str, i))
                     i_used = Add(i_used, 1)
                 }
                 i = Add(i, 1)
             }
-            SetByte(id_ptr, i_used, 0)
+            WRMEM_8(id_ptr, i_used, 0)
         }
 
         fn_obj = JSON.GetObject(tc, "function")
@@ -297,12 +297,12 @@ Function.OpenAI_ParseToolCallDelta {
                 nlen = StringLength(name_str)
                 WhileLoop LessThan(j, nlen) {
                     IfCondition LessThan(n_used, 127) ThenBlock: {
-                        SetByte(name_ptr, n_used, GetByte(name_str, j))
+                        WRMEM_8(name_ptr, n_used, RDMEM_8(name_str, j))
                         n_used = Add(n_used, 1)
                     }
                     j = Add(j, 1)
                 }
-                SetByte(name_ptr, n_used, 0)
+                WRMEM_8(name_ptr, n_used, 0)
 
                 IfCondition GreaterEqual(idx, OAIState.tool_count) ThenBlock: {
                     OAIState.tool_count = Add(idx, 1)
@@ -316,13 +316,13 @@ Function.OpenAI_ParseToolCallDelta {
                 alen = StringLength(args_str)
                 WhileLoop LessThan(k, alen) {
                     IfCondition LessThan(args_used, Subtract(OAIConst.ARGS_BUF_SZ, 1)) ThenBlock: {
-                        SetByte(args_ptr, args_used, GetByte(args_str, k))
+                        WRMEM_8(args_ptr, args_used, RDMEM_8(args_str, k))
                         args_used = Add(args_used, 1)
                     }
                     k = Add(k, 1)
                 }
-                SetByte(args_ptr, args_used, 0)
-                StoreValue(Add(slot, 24), args_used)
+                WRMEM_8(args_ptr, args_used, 0)
+                WRMEM_64(Add(slot, 24), args_used)
             }
         }
     }
@@ -396,12 +396,12 @@ Function.OpenAI.OnEvent {
                             ri = 0
                             WhileLoop LessThan(ri, rclen) {
                                 IfCondition LessThan(rused, Subtract(OAIConst.TEXT_BUF_SZ, 1)) ThenBlock: {
-                                    SetByte(OAIState.reasoning_buf, rused, GetByte(rc, ri))
+                                    WRMEM_8(OAIState.reasoning_buf, rused, RDMEM_8(rc, ri))
                                     rused = Add(rused, 1)
                                 }
                                 ri = Add(ri, 1)
                             }
-                            SetByte(OAIState.reasoning_buf, rused, 0)
+                            WRMEM_8(OAIState.reasoning_buf, rused, 0)
                             OAIState.reasoning_used = rused
                             
                             // Throttle rendering updates to reduce UI tearing
@@ -420,12 +420,12 @@ Function.OpenAI.OnEvent {
                             used = OAIState.text_used
                             WhileLoop LessThan(i, clen) {
                                 IfCondition LessThan(used, Subtract(OAIConst.TEXT_BUF_SZ, 1)) ThenBlock: {
-                                    SetByte(OAIState.text_buf, used, GetByte(content, i))
+                                    WRMEM_8(OAIState.text_buf, used, RDMEM_8(content, i))
                                     used = Add(used, 1)
                                 }
                                 i = Add(i, 1)
                             }
-                            SetByte(OAIState.text_buf, used, 0)
+                            WRMEM_8(OAIState.text_buf, used, 0)
                             OAIState.text_used = used
 
                             UI.ChatPrint(content)
@@ -477,7 +477,7 @@ Function.OpenAI_FindSubstr {
             match = 1
             j = 0
             WhileLoop LessThan(j, plen) {
-                IfCondition NotEqual(GetByte(text, Add(i, j)), GetByte(pat, j)) ThenBlock: {
+                IfCondition NotEqual(RDMEM_8(text, Add(i, j)), RDMEM_8(pat, j)) ThenBlock: {
                     match = 0
                     BreakLoop
                 }
@@ -504,18 +504,18 @@ Function.OpenAI_ExtractAttr {
         val_start = Add(p, StringLength(pat))
         IfCondition GreaterEqual(val_start, tlen) ThenBlock: { ReturnValue(0) }
 
-        quote_ch = GetByte(text, val_start)
+        quote_ch = RDMEM_8(text, val_start)
         IfCondition Or(EqualTo(quote_ch, 34), EqualTo(quote_ch, 39)) ThenBlock: {
             val_start = Add(val_start, 1)
             val_end = val_start
             WhileLoop LessThan(val_end, tlen) {
-                IfCondition EqualTo(GetByte(text, val_end), quote_ch) ThenBlock: { BreakLoop }
+                IfCondition EqualTo(RDMEM_8(text, val_end), quote_ch) ThenBlock: { BreakLoop }
                 val_end = Add(val_end, 1)
             }
         } ElseBlock: {
             val_end = val_start
             WhileLoop LessThan(val_end, tlen) {
-                c = GetByte(text, val_end)
+                c = RDMEM_8(text, val_end)
                 IfCondition Or(Or(EqualTo(c, 32), EqualTo(c, 62)), Or(EqualTo(c, 47), EqualTo(c, 10))) ThenBlock: { BreakLoop }
                 val_end = Add(val_end, 1)
             }
@@ -527,10 +527,10 @@ Function.OpenAI_ExtractAttr {
         res = Allocate(Add(vlen, 1))
         k = 0
         WhileLoop LessThan(k, vlen) {
-            SetByte(res, k, GetByte(text, Add(val_start, k)))
+            WRMEM_8(res, k, RDMEM_8(text, Add(val_start, k)))
             k = Add(k, 1)
         }
-        SetByte(res, vlen, 0)
+        WRMEM_8(res, vlen, 0)
         ReturnValue(res)
     }
 }
@@ -542,38 +542,38 @@ Function.OpenAI_AddToolSlot {
         IfCondition GreaterEqual(OAIState.tool_count, OAIConst.MAX_TOOLS) ThenBlock: { ReturnValue(0) }
 
         slot = Add(OAIState.tool_slots, Multiply(OAIState.tool_count, 32))
-        id_ptr   = Dereference(Add(slot, 0))
-        name_ptr = Dereference(Add(slot, 8))
-        args_ptr = Dereference(Add(slot, 16))
+        id_ptr   = RDMEM_64(Add(slot, 0))
+        name_ptr = RDMEM_64(Add(slot, 8))
+        args_ptr = RDMEM_64(Add(slot, 16))
 
         id_gen = StringConcat("call_xml_", NumberToString(OAIState.tool_count))
         i = 0
         id_len = StringLength(id_gen)
         WhileLoop LessThan(i, id_len) {
-            SetByte(id_ptr, i, GetByte(id_gen, i))
+            WRMEM_8(id_ptr, i, RDMEM_8(id_gen, i))
             i = Add(i, 1)
         }
-        SetByte(id_ptr, id_len, 0)
+        WRMEM_8(id_ptr, id_len, 0)
 
         j = 0
         n_len = StringLength(tname)
         IfCondition GreaterThan(n_len, 126) ThenBlock: { n_len = 126 }
         WhileLoop LessThan(j, n_len) {
-            SetByte(name_ptr, j, GetByte(tname, j))
+            WRMEM_8(name_ptr, j, RDMEM_8(tname, j))
             j = Add(j, 1)
         }
-        SetByte(name_ptr, n_len, 0)
+        WRMEM_8(name_ptr, n_len, 0)
 
         k = 0
         a_len = StringLength(json_args)
         max_a = Subtract(OAIConst.ARGS_BUF_SZ, 1)
         IfCondition GreaterThan(a_len, max_a) ThenBlock: { a_len = max_a }
         WhileLoop LessThan(k, a_len) {
-            SetByte(args_ptr, k, GetByte(json_args, k))
+            WRMEM_8(args_ptr, k, RDMEM_8(json_args, k))
             k = Add(k, 1)
         }
-        SetByte(args_ptr, a_len, 0)
-        StoreValue(Add(slot, 24), a_len)
+        WRMEM_8(args_ptr, a_len, 0)
+        WRMEM_64(Add(slot, 24), a_len)
 
         OAIState.tool_count = Add(OAIState.tool_count, 1)
         OAIState.has_tools_flag = 1
@@ -618,10 +618,10 @@ Function.OpenAI_ParseXMLParams {
                 val_str = Allocate(Add(val_len, 1))
                 k = 0
                 WhileLoop LessThan(k, val_len) {
-                    SetByte(val_str, k, GetByte(text, Add(val_start, k)))
+                    WRMEM_8(val_str, k, RDMEM_8(text, Add(val_start, k)))
                     k = Add(k, 1)
                 }
-                SetByte(val_str, val_len, 0)
+                WRMEM_8(val_str, val_len, 0)
             }
 
             IfCondition And(NotEqual(key_name, 0), GreaterThan(StringLength(key_name), 0)) ThenBlock: {
@@ -656,7 +656,7 @@ Function.OpenAI_ParseDirectTagAttrs {
 
         WhileLoop LessThan(pos, end_pos) {
             WhileLoop LessThan(pos, end_pos) {
-                c = GetByte(text, pos)
+                c = RDMEM_8(text, pos)
                 IfCondition Or(Or(EqualTo(c, 32), EqualTo(c, 10)), Or(EqualTo(c, 13), EqualTo(c, 47))) ThenBlock: {
                     pos = Add(pos, 1)
                 } ElseBlock: { BreakLoop }
@@ -672,27 +672,27 @@ Function.OpenAI_ParseDirectTagAttrs {
             key_str = Allocate(Add(k_len, 1))
             k = 0
             WhileLoop LessThan(k, k_len) {
-                SetByte(key_str, k, GetByte(text, Add(pos, k)))
+                WRMEM_8(key_str, k, RDMEM_8(text, Add(pos, k)))
                 k = Add(k, 1)
             }
-            SetByte(key_str, k_len, 0)
+            WRMEM_8(key_str, k_len, 0)
 
             val_start = Add(eq_p, 1)
             IfCondition GreaterEqual(val_start, end_pos) ThenBlock: { BreakLoop }
 
-            quote_ch = GetByte(text, val_start)
+            quote_ch = RDMEM_8(text, val_start)
             IfCondition Or(EqualTo(quote_ch, 34), EqualTo(quote_ch, 39)) ThenBlock: {
                 val_start = Add(val_start, 1)
                 val_end = val_start
                 WhileLoop LessThan(val_end, end_pos) {
-                    IfCondition EqualTo(GetByte(text, val_end), quote_ch) ThenBlock: { BreakLoop }
+                    IfCondition EqualTo(RDMEM_8(text, val_end), quote_ch) ThenBlock: { BreakLoop }
                     val_end = Add(val_end, 1)
                 }
                 next_pos = Add(val_end, 1)
             } ElseBlock: {
                 val_end = val_start
                 WhileLoop LessThan(val_end, end_pos) {
-                    c = GetByte(text, val_end)
+                    c = RDMEM_8(text, val_end)
                     IfCondition Or(Or(EqualTo(c, 32), EqualTo(c, 62)), Or(EqualTo(c, 47), EqualTo(c, 10))) ThenBlock: { BreakLoop }
                     val_end = Add(val_end, 1)
                 }
@@ -705,10 +705,10 @@ Function.OpenAI_ParseDirectTagAttrs {
                 val_str = Allocate(Add(v_len, 1))
                 m = 0
                 WhileLoop LessThan(m, v_len) {
-                    SetByte(val_str, m, GetByte(text, Add(val_start, m)))
+                    WRMEM_8(val_str, m, RDMEM_8(text, Add(val_start, m)))
                     m = Add(m, 1)
                 }
-                SetByte(val_str, v_len, 0)
+                WRMEM_8(val_str, v_len, 0)
             }
 
             JSON.SetString(obj, key_str, val_str)
@@ -737,7 +737,7 @@ Function.OpenAI_ParseXMLToolCalls {
             p = -1
             i = pos
             WhileLoop LessThan(i, len) {
-                IfCondition EqualTo(GetByte(text, i), 60) ThenBlock: { // '<'
+                IfCondition EqualTo(RDMEM_8(text, i), 60) ThenBlock: { // '<'
                     p = i
                     BreakLoop
                 }
@@ -747,7 +747,7 @@ Function.OpenAI_ParseXMLToolCalls {
             pos = Add(p, 1)
 
             WhileLoop LessThan(pos, len) {
-                c = GetByte(text, pos)
+                c = RDMEM_8(text, pos)
                 IfCondition Or(Or(EqualTo(c, 32), EqualTo(c, 10)), EqualTo(c, 13)) ThenBlock: {
                     pos = Add(pos, 1)
                 } ElseBlock: { BreakLoop }
@@ -756,7 +756,7 @@ Function.OpenAI_ParseXMLToolCalls {
 
             tag_start = pos
             WhileLoop LessThan(pos, len) {
-                c = GetByte(text, pos)
+                c = RDMEM_8(text, pos)
                 IfCondition Or(Or(Or(EqualTo(c, 32), EqualTo(c, 62)), EqualTo(c, 47)), Or(EqualTo(c, 10), EqualTo(c, 13))) ThenBlock: {
                     BreakLoop
                 }
@@ -768,10 +768,10 @@ Function.OpenAI_ParseXMLToolCalls {
             tag_str = Allocate(Add(tag_len, 1))
             k = 0
             WhileLoop LessThan(k, tag_len) {
-                SetByte(tag_str, k, GetByte(text, Add(tag_start, k)))
+                WRMEM_8(tag_str, k, RDMEM_8(text, Add(tag_start, k)))
                 k = Add(k, 1)
             }
-            SetByte(tag_str, tag_len, 0)
+            WRMEM_8(tag_str, tag_len, 0)
 
             IfCondition Or(EqualTo(StringCompare(tag_str, "tool_call"), 0), EqualTo(StringCompare(tag_str, "tool_calls"), 0)) ThenBlock: {
                 // Wrapper tag
@@ -797,13 +797,13 @@ Function.OpenAI_ParseXMLToolCalls {
                     IfCondition Or(EqualTo(StringCompare(tag_str, "pre"), 0), EqualTo(StringCompare(tag_str, "span"), 0)) ThenBlock: { is_html = 1 }
                     IfCondition Or(EqualTo(StringCompare(tag_str, "a"), 0), EqualTo(StringCompare(tag_str, "b"), 0)) ThenBlock: { is_html = 1 }
                     IfCondition Or(EqualTo(StringCompare(tag_str, "i"), 0), EqualTo(StringCompare(tag_str, "img"), 0)) ThenBlock: { is_html = 1 }
-                    IfCondition EqualTo(GetByte(tag_str, 0), 47) ThenBlock: { is_html = 1 }
+                    IfCondition EqualTo(RDMEM_8(tag_str, 0), 47) ThenBlock: { is_html = 1 }
 
                     IfCondition EqualTo(is_html, 0) ThenBlock: {
                         gt_pos = -1
                         j = pos
                         WhileLoop LessThan(j, len) {
-                            IfCondition EqualTo(GetByte(text, j), 62) ThenBlock: {
+                            IfCondition EqualTo(RDMEM_8(text, j), 62) ThenBlock: {
                                 gt_pos = j
                                 BreakLoop
                             }
@@ -822,7 +822,7 @@ Function.OpenAI_ParseXMLToolCalls {
         }
 
         IfCondition GreaterThan(OAIState.tool_count, 0) ThenBlock: {
-            SetByte(OAIState.text_buf, 0, 0)
+            WRMEM_8(OAIState.text_buf, 0, 0)
             OAIState.text_used = 0
         }
     }
@@ -855,9 +855,9 @@ Function.OpenAI.GetPendingTools {
         i = 0
         WhileLoop LessThan(i, OAIState.tool_count) {
             slot = Add(OAIState.tool_slots, Multiply(i, 32))
-            id_ptr = Dereference(Add(slot, 0))
-            name_ptr = Dereference(Add(slot, 8))
-            args_ptr = Dereference(Add(slot, 16))
+            id_ptr = RDMEM_64(Add(slot, 0))
+            name_ptr = RDMEM_64(Add(slot, 8))
+            args_ptr = RDMEM_64(Add(slot, 16))
 
             tu = JSON.NewObject()
             JSON.SetString(tu, "id", id_ptr)
@@ -887,10 +887,10 @@ Function.OpenAI_StrDup {
         dst = Allocate(Add(slen, 1))
         k = 0
         WhileLoop LessThan(k, slen) {
-            SetByte(dst, k, GetByte(src, k))
+            WRMEM_8(dst, k, RDMEM_8(src, k))
             k = Add(k, 1)
         }
-        SetByte(dst, slen, 0)
+        WRMEM_8(dst, slen, 0)
         ReturnValue(dst)
     }
 }
@@ -912,9 +912,9 @@ Function.OpenAI_Append {
     Body: {
         i = 0
         WhileLoop 1 {
-            c = GetByte(src, i)
+            c = RDMEM_8(src, i)
             IfCondition EqualTo(c, 0) ThenBlock: { BreakLoop }
-            SetByte(dst, off, c)
+            WRMEM_8(dst, off, c)
             off = Add(off, 1)
             i = Add(i, 1)
         }
@@ -950,9 +950,9 @@ Function.OpenAI_BuildAssistantMsgStr {
                     total = Add(total, StringLength(","))
                 }
                 slot = Add(OAIState.tool_slots, Multiply(i, 32))
-                id_ptr   = Dereference(Add(slot, 0))
-                name_ptr = Dereference(Add(slot, 8))
-                args_ptr = Dereference(Add(slot, 16))
+                id_ptr   = RDMEM_64(Add(slot, 0))
+                name_ptr = RDMEM_64(Add(slot, 8))
+                args_ptr = RDMEM_64(Add(slot, 16))
                 safe_args = args_ptr
                 IfCondition EqualTo(args_ptr, 0) ThenBlock: { safe_args = "{}" }
                 IfCondition EqualTo(StringLength(safe_args), 0) ThenBlock: { safe_args = "{}" }
@@ -999,9 +999,9 @@ Function.OpenAI_BuildAssistantMsgStr {
                     off = OpenAI_Append(buf, off, ",")
                 }
                 slot = Add(OAIState.tool_slots, Multiply(i, 32))
-                id_ptr   = Dereference(Add(slot, 0))
-                name_ptr = Dereference(Add(slot, 8))
-                args_ptr = Dereference(Add(slot, 16))
+                id_ptr   = RDMEM_64(Add(slot, 0))
+                name_ptr = RDMEM_64(Add(slot, 8))
+                args_ptr = RDMEM_64(Add(slot, 16))
                 safe_args = args_ptr
                 IfCondition EqualTo(args_ptr, 0) ThenBlock: { safe_args = "{}" }
                 IfCondition EqualTo(StringLength(safe_args), 0) ThenBlock: { safe_args = "{}" }
@@ -1024,7 +1024,7 @@ Function.OpenAI_BuildAssistantMsgStr {
         }
 
         off = OpenAI_Append(buf, off, "}")
-        SetByte(buf, off, 0)
+        WRMEM_8(buf, off, 0)
         ReturnValue(buf)
     }
 }
@@ -1067,26 +1067,26 @@ Function.OpenAI_SanitizeUTF8 {
         ri = 0
         wi = 0
         WhileLoop LessThan(ri, n) {
-            b = GetByte(src, ri)
+            b = RDMEM_8(src, ri)
             IfCondition LessThan(b, 128) ThenBlock: {
-                SetByte(out, wi, b)
+                WRMEM_8(out, wi, b)
                 wi = Add(wi, 1)
                 ri = Add(ri, 1)
             } ElseBlock: {
                 IfCondition And(GreaterEqual(b, 194), LessEqual(b, 223)) ThenBlock: {
                     ri1 = Add(ri, 1)
                     IfCondition LessThan(ri1, n) ThenBlock: {
-                        b1 = GetByte(src, ri1)
+                        b1 = RDMEM_8(src, ri1)
                         IfCondition And(GreaterEqual(b1, 128), LessEqual(b1, 191)) ThenBlock: {
-                            SetByte(out, wi, b)   wi = Add(wi, 1)
-                            SetByte(out, wi, b1)  wi = Add(wi, 1)
+                            WRMEM_8(out, wi, b)   wi = Add(wi, 1)
+                            WRMEM_8(out, wi, b1)  wi = Add(wi, 1)
                             ri = Add(ri, 2)
                         } ElseBlock: {
-                            SetByte(out, wi, 63)  wi = Add(wi, 1)
+                            WRMEM_8(out, wi, 63)  wi = Add(wi, 1)
                             ri = Add(ri, 1)
                         }
                     } ElseBlock: {
-                        SetByte(out, wi, 63)  wi = Add(wi, 1)
+                        WRMEM_8(out, wi, 63)  wi = Add(wi, 1)
                         ri = Add(ri, 1)
                     }
                 } ElseBlock: {
@@ -1094,8 +1094,8 @@ Function.OpenAI_SanitizeUTF8 {
                         ri1 = Add(ri, 1)
                         ri2 = Add(ri, 2)
                         IfCondition And(LessThan(ri1, n), LessThan(ri2, n)) ThenBlock: {
-                            b1 = GetByte(src, ri1)
-                            b2 = GetByte(src, ri2)
+                            b1 = RDMEM_8(src, ri1)
+                            b2 = RDMEM_8(src, ri2)
                             v1 = And(GreaterEqual(b1, 128), LessEqual(b1, 191))
                             v2 = And(GreaterEqual(b2, 128), LessEqual(b2, 191))
                             // ED A0..BF is U+D800-DFFF (surrogates) — invalid in UTF-8.
@@ -1104,16 +1104,16 @@ Function.OpenAI_SanitizeUTF8 {
                             IfCondition And(EqualTo(b, 237), GreaterThan(b1, 159)) ThenBlock: { surr = 1 }
                             IfCondition And(EqualTo(b, 224), LessThan(b1, 160)) ThenBlock: { surr = 1 }
                             IfCondition And(And(EqualTo(v1, 1), EqualTo(v2, 1)), EqualTo(surr, 0)) ThenBlock: {
-                                SetByte(out, wi, b)   wi = Add(wi, 1)
-                                SetByte(out, wi, b1)  wi = Add(wi, 1)
-                                SetByte(out, wi, b2)  wi = Add(wi, 1)
+                                WRMEM_8(out, wi, b)   wi = Add(wi, 1)
+                                WRMEM_8(out, wi, b1)  wi = Add(wi, 1)
+                                WRMEM_8(out, wi, b2)  wi = Add(wi, 1)
                                 ri = Add(ri, 3)
                             } ElseBlock: {
-                                SetByte(out, wi, 63)  wi = Add(wi, 1)
+                                WRMEM_8(out, wi, 63)  wi = Add(wi, 1)
                                 ri = Add(ri, 1)
                             }
                         } ElseBlock: {
-                            SetByte(out, wi, 63)  wi = Add(wi, 1)
+                            WRMEM_8(out, wi, 63)  wi = Add(wi, 1)
                             ri = Add(ri, 1)
                         }
                     } ElseBlock: {
@@ -1122,36 +1122,36 @@ Function.OpenAI_SanitizeUTF8 {
                             ri2 = Add(ri, 2)
                             ri3 = Add(ri, 3)
                             IfCondition And(And(LessThan(ri1, n), LessThan(ri2, n)), LessThan(ri3, n)) ThenBlock: {
-                                b1 = GetByte(src, ri1)
-                                b2 = GetByte(src, ri2)
-                                b3 = GetByte(src, ri3)
+                                b1 = RDMEM_8(src, ri1)
+                                b2 = RDMEM_8(src, ri2)
+                                b3 = RDMEM_8(src, ri3)
                                 v1 = And(GreaterEqual(b1, 128), LessEqual(b1, 191))
                                 v2 = And(GreaterEqual(b2, 128), LessEqual(b2, 191))
                                 v3 = And(GreaterEqual(b3, 128), LessEqual(b3, 191))
                                 IfCondition And(And(EqualTo(v1, 1), EqualTo(v2, 1)), EqualTo(v3, 1)) ThenBlock: {
-                                    SetByte(out, wi, b)   wi = Add(wi, 1)
-                                    SetByte(out, wi, b1)  wi = Add(wi, 1)
-                                    SetByte(out, wi, b2)  wi = Add(wi, 1)
-                                    SetByte(out, wi, b3)  wi = Add(wi, 1)
+                                    WRMEM_8(out, wi, b)   wi = Add(wi, 1)
+                                    WRMEM_8(out, wi, b1)  wi = Add(wi, 1)
+                                    WRMEM_8(out, wi, b2)  wi = Add(wi, 1)
+                                    WRMEM_8(out, wi, b3)  wi = Add(wi, 1)
                                     ri = Add(ri, 4)
                                 } ElseBlock: {
-                                    SetByte(out, wi, 63)  wi = Add(wi, 1)
+                                    WRMEM_8(out, wi, 63)  wi = Add(wi, 1)
                                     ri = Add(ri, 1)
                                 }
                             } ElseBlock: {
-                                SetByte(out, wi, 63)  wi = Add(wi, 1)
+                                WRMEM_8(out, wi, 63)  wi = Add(wi, 1)
                                 ri = Add(ri, 1)
                             }
                         } ElseBlock: {
                             // Stray continuation (0x80-0xBF), overlong (0xC0-0xC1), or out-of-range (0xF5-0xFF)
-                            SetByte(out, wi, 63)  wi = Add(wi, 1)
+                            WRMEM_8(out, wi, 63)  wi = Add(wi, 1)
                             ri = Add(ri, 1)
                         }
                     }
                 }
             }
         }
-        SetByte(out, wi, 0)
+        WRMEM_8(out, wi, 0)
         ReturnValue(out)
     }
 }
@@ -1192,9 +1192,9 @@ Function.OpenAI.AppendToolResultsToHistory {
 
 Function.OpenAI.Reset {
     Body: {
-        SetByte(OAIState.text_buf, 0, 0)
+        WRMEM_8(OAIState.text_buf, 0, 0)
         OAIState.text_used = 0
-        SetByte(OAIState.reasoning_buf, 0, 0)
+        WRMEM_8(OAIState.reasoning_buf, 0, 0)
         OAIState.reasoning_used = 0
         OAIState.rc_chunk_count = 0
         OAIState.tool_count = 0
@@ -1205,14 +1205,14 @@ Function.OpenAI.Reset {
         i = 0
         WhileLoop LessThan(i, OAIConst.MAX_TOOLS) {
             slot = Add(OAIState.tool_slots, Multiply(i, 32))
-            id_ptr = Dereference(Add(slot, 0))
-            name_ptr = Dereference(Add(slot, 8))
-            args_ptr = Dereference(Add(slot, 16))
+            id_ptr = RDMEM_64(Add(slot, 0))
+            name_ptr = RDMEM_64(Add(slot, 8))
+            args_ptr = RDMEM_64(Add(slot, 16))
 
-            SetByte(id_ptr, 0, 0)
-            SetByte(name_ptr, 0, 0)
-            SetByte(args_ptr, 0, 0)
-            StoreValue(Add(slot, 24), 0)
+            WRMEM_8(id_ptr, 0, 0)
+            WRMEM_8(name_ptr, 0, 0)
+            WRMEM_8(args_ptr, 0, 0)
+            WRMEM_64(Add(slot, 24), 0)
 
             i = Add(i, 1)
         }

@@ -155,10 +155,10 @@ Function.Desk_LE32 {
     Input: off: Integer
     Input: val: Integer
     Body: {
-        SetByte(buf, off, BitwiseAnd(val, 255))
-        SetByte(buf, Add(off, 1), BitwiseAnd(ShiftRight(val, 8), 255))
-        SetByte(buf, Add(off, 2), BitwiseAnd(ShiftRight(val, 16), 255))
-        SetByte(buf, Add(off, 3), BitwiseAnd(ShiftRight(val, 24), 255))
+        WRMEM_8(buf, off, BitwiseAnd(val, 255))
+        WRMEM_8(buf, Add(off, 1), BitwiseAnd(ShiftRight(val, 8), 255))
+        WRMEM_8(buf, Add(off, 2), BitwiseAnd(ShiftRight(val, 16), 255))
+        WRMEM_8(buf, Add(off, 3), BitwiseAnd(ShiftRight(val, 24), 255))
     }
 }
 
@@ -169,7 +169,7 @@ Function.Desk_Atoi {
         Desk.x = 0
         Desk.w = 0
         WhileLoop LessThan(Desk.x, 80) {
-            Desk.c = GetByte(s, Desk.x)
+            Desk.c = RDMEM_8(s, Desk.x)
             IfCondition EqualTo(Desk.c, 0) ThenBlock: { ReturnValue(Desk.w) }
             IfCondition And(GreaterEqual(Desk.c, 48), LessEqual(Desk.c, 57)) ThenBlock: {
                 Desk.w = Add(Multiply(Desk.w, 10), Subtract(Desk.c, 48))
@@ -191,7 +191,7 @@ Function.Desk_ParseXY {
         Desk.i = 1
         Desk.n = 0
         WhileLoop LessThan(Desk.i, 80) {
-            Desk.c = GetByte(Desk.ptr, Desk.i)
+            Desk.c = RDMEM_8(Desk.ptr, Desk.i)
             IfCondition EqualTo(Desk.c, 0) ThenBlock: { ReturnValue(0) }
             IfCondition EqualTo(Desk.c, 32) ThenBlock: {
                 IfCondition EqualTo(Desk.n, 0) ThenBlock: {
@@ -214,8 +214,8 @@ Function.Desk_Sleep {
     Body: {
         IfCondition EqualTo(Desk.ts, 0) ThenBlock: { Desk.ts = Allocate(16) }
         IfCondition LessThan(ms, 1) ThenBlock: { ms = 1 }
-        StoreValue(Desk.ts, Divide(ms, 1000))
-        StoreValue(Add(Desk.ts, 8), Multiply(Modulo(ms, 1000), 1000000))
+        WRMEM_64(Desk.ts, Divide(ms, 1000))
+        WRMEM_64(Add(Desk.ts, 8), Multiply(Modulo(ms, 1000), 1000000))
         SystemCall(35, Desk.ts, 0, 0, 0, 0)
     }
 }
@@ -243,11 +243,11 @@ Function.Desk_EnsureIpc {
         IfCondition EqualTo(Desk.pick, 0) ThenBlock: { Desk.pick = Allocate(2048) }
         IfCondition EqualTo(Desk.prvbase, 0) ThenBlock: { Desk.prvbase = Allocate(640) }
         IfCondition EqualTo(Desk.kbuf, 0) ThenBlock: { Desk.kbuf = Allocate(512) }
-        IfCondition NotEqual(Desk.kbuf, 0) ThenBlock: { SetByte(Desk.kbuf, 0, 0) }
-        SetByte(Desk.inbuf, 0, 0)
-        SetByte(Desk.proj, 0, 0)
-        SetByte(Desk.thread, 0, 0)
-        SetByte(Desk.state, 0, 0)
+        IfCondition NotEqual(Desk.kbuf, 0) ThenBlock: { WRMEM_8(Desk.kbuf, 0, 0) }
+        WRMEM_8(Desk.inbuf, 0, 0)
+        WRMEM_8(Desk.proj, 0, 0)
+        WRMEM_8(Desk.thread, 0, 0)
+        WRMEM_8(Desk.state, 0, 0)
         Desk.inlen = 0
         Desk.logn = 0
         Desk.sesn = 0
@@ -275,11 +275,11 @@ Function.Desk_DrawBtn {
         IfCondition LessThan(Desk.n, 1) ThenBlock: { Desk.n = 1 }
         IfCondition GreaterThan(Desk.n, 78) ThenBlock: { Desk.n = 78 }
         Desk.i = 0
-        WhileLoop And(LessThan(Desk.i, Desk.n), NotEqual(GetByte(lab, Desk.i), 0)) {
-            SetByte(Desk.line, Desk.i, GetByte(lab, Desk.i))
+        WhileLoop And(LessThan(Desk.i, Desk.n), NotEqual(RDMEM_8(lab, Desk.i), 0)) {
+            WRMEM_8(Desk.line, Desk.i, RDMEM_8(lab, Desk.i))
             Desk.i = Add(Desk.i, 1)
         }
-        SetByte(Desk.line, Desk.i, 0)
+        WRMEM_8(Desk.line, Desk.i, 0)
         IfCondition EqualTo(on, 1) ThenBlock: {
             Desk_DrawTxt(Add(x, 8), Add(y, Divide(Subtract(h, Desk.flh), 2)), Desk.line, FB_RGB(0, 220, 222))
         }
@@ -423,7 +423,7 @@ Function.Desk_KeyWipe {
         IfCondition NotEqual(Desk.kbuf, 0) ThenBlock: {
             Desk.i = 0
             WhileLoop LessEqual(Desk.i, Desk.klen) {
-                SetByte(Desk.kbuf, Desk.i, 0)
+                WRMEM_8(Desk.kbuf, Desk.i, 0)
                 Desk.i = Add(Desk.i, 1)
             }
         }
@@ -439,9 +439,9 @@ Function.Desk_KeyPush {
         IfCondition Or(EqualTo(ch, 10), EqualTo(ch, 13)) ThenBlock: { ReturnValue(0) }
         IfCondition Or(LessThan(ch, 32), GreaterThan(ch, 126)) ThenBlock: { ReturnValue(0) }
         IfCondition GreaterEqual(Desk.klen, 240) ThenBlock: { ReturnValue(0) }
-        SetByte(Desk.kbuf, Desk.klen, ch)
+        WRMEM_8(Desk.kbuf, Desk.klen, ch)
         Desk.klen = Add(Desk.klen, 1)
-        SetByte(Desk.kbuf, Desk.klen, 0)
+        WRMEM_8(Desk.kbuf, Desk.klen, 0)
     }
 }
 
@@ -457,11 +457,11 @@ Function.Desk_SaveKey {
             ReturnValue(0)
         }
         Desk.n = 0
-        WhileLoop And(LessThan(Desk.n, 15), NotEqual(GetByte(Desk.mp, Desk.n), 0)) {
+        WhileLoop And(LessThan(Desk.n, 15), NotEqual(RDMEM_8(Desk.mp, Desk.n), 0)) {
             Desk.n = Add(Desk.n, 1)
         }
         SystemCall(1, Desk.fd, Desk.mp, Desk.n, 0, 0)
-        SetByte(Desk.line, 0, 10)
+        WRMEM_8(Desk.line, 0, 10)
         SystemCall(1, Desk.fd, Desk.line, 1, 0, 0)
         SystemCall(1, Desk.fd, Desk.kbuf, Desk.klen, 0, 0)
         SystemCall(1, Desk.fd, Desk.line, 1, 0, 0)
@@ -476,12 +476,12 @@ Function.Desk_SaveKey {
         Desk.i = StringLength(Desk.line)
         Desk.n = 0
         Desk.sx = Desk_ProvLabel(Desk.mp)
-        WhileLoop And(LessThan(Desk.i, 78), NotEqual(GetByte(Desk.sx, Desk.n), 0)) {
-            SetByte(Desk.line, Desk.i, GetByte(Desk.sx, Desk.n))
+        WhileLoop And(LessThan(Desk.i, 78), NotEqual(RDMEM_8(Desk.sx, Desk.n), 0)) {
+            WRMEM_8(Desk.line, Desk.i, RDMEM_8(Desk.sx, Desk.n))
             Desk.i = Add(Desk.i, 1)
             Desk.n = Add(Desk.n, 1)
         }
-        SetByte(Desk.line, Desk.i, 0)
+        WRMEM_8(Desk.line, Desk.i, 0)
         Desk_KeyWipe()
         Desk_Note(Desk.line)
     }
@@ -494,19 +494,19 @@ Function.Desk_LogConfigure {
         Desk_CopyZ(Desk.line, "Configure ")
         Desk.i = StringLength(Desk.line)
         Desk.n = 0
-        WhileLoop And(LessThan(Desk.i, 28), NotEqual(GetByte(Desk.sx, Desk.n), 0)) {
-            SetByte(Desk.line, Desk.i, GetByte(Desk.sx, Desk.n))
+        WhileLoop And(LessThan(Desk.i, 28), NotEqual(RDMEM_8(Desk.sx, Desk.n), 0)) {
+            WRMEM_8(Desk.line, Desk.i, RDMEM_8(Desk.sx, Desk.n))
             Desk.i = Add(Desk.i, 1)
             Desk.n = Add(Desk.n, 1)
         }
         Desk.sx = ": paste the API key, Enter saves, Esc cancels"
         Desk.n = 0
-        WhileLoop And(LessThan(Desk.i, 78), NotEqual(GetByte(Desk.sx, Desk.n), 0)) {
-            SetByte(Desk.line, Desk.i, GetByte(Desk.sx, Desk.n))
+        WhileLoop And(LessThan(Desk.i, 78), NotEqual(RDMEM_8(Desk.sx, Desk.n), 0)) {
+            WRMEM_8(Desk.line, Desk.i, RDMEM_8(Desk.sx, Desk.n))
             Desk.i = Add(Desk.i, 1)
             Desk.n = Add(Desk.n, 1)
         }
-        SetByte(Desk.line, Desk.i, 0)
+        WRMEM_8(Desk.line, Desk.i, 0)
         Desk_Note(Desk.line)
     }
 }
@@ -520,38 +520,38 @@ Function.Desk_DrawKeyStatus {
         Desk.mp = Add(Desk.prvbase, Multiply(Desk.kprv, 16))
         Desk.sx = Desk_ProvLabel(Desk.mp)
         Desk.i = 0
-        WhileLoop And(LessThan(Desk.i, 16), NotEqual(GetByte(Desk.sx, Desk.i), 0)) {
-            SetByte(Desk.line, Desk.i, GetByte(Desk.sx, Desk.i))
+        WhileLoop And(LessThan(Desk.i, 16), NotEqual(RDMEM_8(Desk.sx, Desk.i), 0)) {
+            WRMEM_8(Desk.line, Desk.i, RDMEM_8(Desk.sx, Desk.i))
             Desk.i = Add(Desk.i, 1)
         }
-        SetByte(Desk.line, Desk.i, 32)
+        WRMEM_8(Desk.line, Desk.i, 32)
         Desk.i = Add(Desk.i, 1)
         Desk.w = Desk.klen
         IfCondition GreaterEqual(Desk.w, 100) ThenBlock: {
-            SetByte(Desk.line, Desk.i, Add(48, Divide(Desk.w, 100)))
+            WRMEM_8(Desk.line, Desk.i, Add(48, Divide(Desk.w, 100)))
             Desk.i = Add(Desk.i, 1)
             Desk.w = Modulo(Desk.w, 100)
-            SetByte(Desk.line, Desk.i, Add(48, Divide(Desk.w, 10)))
+            WRMEM_8(Desk.line, Desk.i, Add(48, Divide(Desk.w, 10)))
             Desk.i = Add(Desk.i, 1)
             Desk.w = Modulo(Desk.w, 10)
         }
         ElseBlock: {
             IfCondition GreaterEqual(Desk.w, 10) ThenBlock: {
-                SetByte(Desk.line, Desk.i, Add(48, Divide(Desk.w, 10)))
+                WRMEM_8(Desk.line, Desk.i, Add(48, Divide(Desk.w, 10)))
                 Desk.i = Add(Desk.i, 1)
                 Desk.w = Modulo(Desk.w, 10)
             }
         }
-        SetByte(Desk.line, Desk.i, Add(48, Desk.w))
+        WRMEM_8(Desk.line, Desk.i, Add(48, Desk.w))
         Desk.i = Add(Desk.i, 1)
         Desk.sx = " chars  Enter saves  Esc cancels"
         Desk.n = 0
-        WhileLoop And(LessThan(Desk.i, 78), NotEqual(GetByte(Desk.sx, Desk.n), 0)) {
-            SetByte(Desk.line, Desk.i, GetByte(Desk.sx, Desk.n))
+        WhileLoop And(LessThan(Desk.i, 78), NotEqual(RDMEM_8(Desk.sx, Desk.n), 0)) {
+            WRMEM_8(Desk.line, Desk.i, RDMEM_8(Desk.sx, Desk.n))
             Desk.i = Add(Desk.i, 1)
             Desk.n = Add(Desk.n, 1)
         }
-        SetByte(Desk.line, Desk.i, 0)
+        WRMEM_8(Desk.line, Desk.i, 0)
         Desk_DrawTxt(x, y, Desk.line, FB_RGB(0, 196, 198))
     }
 }
@@ -564,17 +564,17 @@ Function.Desk_PollKeyResult {
         SystemCall(3, Desk.fd, 0, 0, 0, 0)
         SystemCall(87, "/tmp/halcode_app/keyresult.txt", 0, 0, 0, 0)
         IfCondition LessEqual(Desk.n, 0) ThenBlock: { ReturnValue(0) }
-        SetByte(Desk.rbuf, Desk.n, 0)
-        IfCondition EqualTo(GetByte(Desk.rbuf, 0), 111) ThenBlock: {
+        WRMEM_8(Desk.rbuf, Desk.n, 0)
+        IfCondition EqualTo(RDMEM_8(Desk.rbuf, 0), 111) ThenBlock: {
             Desk_CopyZ(Desk.line, "key saved for ")
             Desk.i = StringLength(Desk.line)
             Desk.x = 3
-            WhileLoop And(LessThan(Desk.i, 78), And(NotEqual(GetByte(Desk.rbuf, Desk.x), 0), NotEqual(GetByte(Desk.rbuf, Desk.x), 10))) {
-                SetByte(Desk.line, Desk.i, GetByte(Desk.rbuf, Desk.x))
+            WhileLoop And(LessThan(Desk.i, 78), And(NotEqual(RDMEM_8(Desk.rbuf, Desk.x), 0), NotEqual(RDMEM_8(Desk.rbuf, Desk.x), 10))) {
+                WRMEM_8(Desk.line, Desk.i, RDMEM_8(Desk.rbuf, Desk.x))
                 Desk.i = Add(Desk.i, 1)
                 Desk.x = Add(Desk.x, 1)
             }
-            SetByte(Desk.line, Desk.i, 0)
+            WRMEM_8(Desk.line, Desk.i, 0)
             Desk_Note(Desk.line)
         }
         ElseBlock: {
@@ -589,11 +589,11 @@ Function.Desk_BindSurf {
             Desk.fsurf = Allocate(SurfaceConst.HEADER_SIZE)
         }
         IfCondition EqualTo(Desk.fsurf, 0) ThenBlock: { ReturnValue(0) }
-        StoreValue(Add(Desk.fsurf, SurfaceFields.FORMAT), SurfaceFormat.PIXEL_32)
-        StoreValue(Add(Desk.fsurf, SurfaceFields.WIDTH), FB.width)
-        StoreValue(Add(Desk.fsurf, SurfaceFields.HEIGHT), FB.height)
-        StoreValue(Add(Desk.fsurf, SurfaceFields.PITCH), FB.pitch)
-        StoreValue(Add(Desk.fsurf, SurfaceFields.DATA), FB_GetDrawBuffer())
+        WRMEM_64(Add(Desk.fsurf, SurfaceFields.FORMAT), SurfaceFormat.PIXEL_32)
+        WRMEM_64(Add(Desk.fsurf, SurfaceFields.WIDTH), FB.width)
+        WRMEM_64(Add(Desk.fsurf, SurfaceFields.HEIGHT), FB.height)
+        WRMEM_64(Add(Desk.fsurf, SurfaceFields.PITCH), FB.pitch)
+        WRMEM_64(Add(Desk.fsurf, SurfaceFields.DATA), FB_GetDrawBuffer())
     }
 }
 
@@ -602,8 +602,8 @@ Function.Desk_ApplyFontMetrics {
         Desk.flh = Add(VFont_GetLineHeight(), 6)
         Desk.fbl = VFont_GetBaseline()
         IfCondition LessThan(Desk.flh, 18) ThenBlock: { Desk.flh = 18 }
-        SetByte(Desk.line, 0, 77)
-        SetByte(Desk.line, 1, 0)
+        WRMEM_8(Desk.line, 0, 77)
+        WRMEM_8(Desk.line, 1, 0)
         Desk.fcw = VFont_MeasureWidth(Desk.line, 1)
         IfCondition LessThan(Desk.fcw, 6) ThenBlock: { Desk.fcw = 6 }
         Desk.sbw = UIScale.scrollbar_w
@@ -720,10 +720,10 @@ Function.Desk_DrawTxtN {
         ElseBlock: {
             Desk.li = 0
             WhileLoop And(LessThan(Desk.li, n), LessThan(Desk.li, 79)) {
-                SetByte(Desk.line, Desk.li, GetByte(src, Desk.li))
+                WRMEM_8(Desk.line, Desk.li, RDMEM_8(src, Desk.li))
                 Desk.li = Add(Desk.li, 1)
             }
-            SetByte(Desk.line, Desk.li, 0)
+            WRMEM_8(Desk.line, Desk.li, 0)
             FB_DrawString(x, y, Desk.line, color, -1)
         }
     }
@@ -755,25 +755,25 @@ Function.Desk_DrawLogLine {
         Desk.wk = Desk.i
         Desk.sa = 0
         Desk.kch = 0
-        IfCondition And(EqualTo(GetByte(Desk.mp, 0), 85), EqualTo(GetByte(Desk.mp, 1), 83)) ThenBlock: {
-            IfCondition And(EqualTo(GetByte(Desk.mp, 2), 69), EqualTo(GetByte(Desk.mp, 3), 82)) ThenBlock: {
-                IfCondition EqualTo(GetByte(Desk.mp, 4), 58) ThenBlock: {
+        IfCondition And(EqualTo(RDMEM_8(Desk.mp, 0), 85), EqualTo(RDMEM_8(Desk.mp, 1), 83)) ThenBlock: {
+            IfCondition And(EqualTo(RDMEM_8(Desk.mp, 2), 69), EqualTo(RDMEM_8(Desk.mp, 3), 82)) ThenBlock: {
+                IfCondition EqualTo(RDMEM_8(Desk.mp, 4), 58) ThenBlock: {
                     Desk.sa = 5
                     Desk.kch = 1
                 }
             }
         }
-        IfCondition And(EqualTo(GetByte(Desk.mp, 0), 121), EqualTo(GetByte(Desk.mp, 1), 111)) ThenBlock: {
-            IfCondition And(EqualTo(GetByte(Desk.mp, 2), 117), EqualTo(GetByte(Desk.mp, 3), 58)) ThenBlock: {
+        IfCondition And(EqualTo(RDMEM_8(Desk.mp, 0), 121), EqualTo(RDMEM_8(Desk.mp, 1), 111)) ThenBlock: {
+            IfCondition And(EqualTo(RDMEM_8(Desk.mp, 2), 117), EqualTo(RDMEM_8(Desk.mp, 3), 58)) ThenBlock: {
                 Desk.sa = 4
                 Desk.kch = 1
             }
         }
-        IfCondition And(EqualTo(GetByte(Desk.mp, 0), 72), EqualTo(GetByte(Desk.mp, 1), 65)) ThenBlock: {
-            IfCondition And(EqualTo(GetByte(Desk.mp, 2), 76), EqualTo(GetByte(Desk.mp, 3), 58)) ThenBlock: { Desk.sa = 4 }
+        IfCondition And(EqualTo(RDMEM_8(Desk.mp, 0), 72), EqualTo(RDMEM_8(Desk.mp, 1), 65)) ThenBlock: {
+            IfCondition And(EqualTo(RDMEM_8(Desk.mp, 2), 76), EqualTo(RDMEM_8(Desk.mp, 3), 58)) ThenBlock: { Desk.sa = 4 }
         }
-        IfCondition And(EqualTo(GetByte(Desk.mp, 0), 104), EqualTo(GetByte(Desk.mp, 1), 97)) ThenBlock: {
-            IfCondition And(EqualTo(GetByte(Desk.mp, 2), 108), EqualTo(GetByte(Desk.mp, 3), 58)) ThenBlock: { Desk.sa = 4 }
+        IfCondition And(EqualTo(RDMEM_8(Desk.mp, 0), 104), EqualTo(RDMEM_8(Desk.mp, 1), 97)) ThenBlock: {
+            IfCondition And(EqualTo(RDMEM_8(Desk.mp, 2), 108), EqualTo(RDMEM_8(Desk.mp, 3), 58)) ThenBlock: { Desk.sa = 4 }
         }
         IfCondition EqualTo(Desk.sa, 0) ThenBlock: {
             Desk_DrawTxt(Add(Desk.cx, 12), Desk.y, Desk.mp, FB_RGB(232, 238, 248))
@@ -794,7 +794,7 @@ Function.Desk_DrawLogLine {
         IfCondition EqualTo(Desk.kch, 1) ThenBlock: {
             FB_FillRect(Add(Desk.cx, 12), Add(Desk.y, Subtract(Desk.flh, 4)), Desk.sb, 2, Desk.n)
         }
-        IfCondition NotEqual(GetByte(Desk.mp, Desk.sa), 0) ThenBlock: {
+        IfCondition NotEqual(RDMEM_8(Desk.mp, Desk.sa), 0) ThenBlock: {
             Desk_DrawTxt(Add(Desk.cx, Add(12, Desk.sb)), Desk.y, Add(Desk.mp, Desk.sa), FB_RGB(232, 238, 248))
         }
         Desk.i = Desk.wk
@@ -808,7 +808,7 @@ Function.Desk_LineLen {
         Desk.li = 0
         mx = Subtract(Desk.lln, 1)
         WhileLoop LessThan(Desk.li, mx) {
-            IfCondition EqualTo(GetByte(src, Desk.li), 0) ThenBlock: { ReturnValue(Desk.li) }
+            IfCondition EqualTo(RDMEM_8(src, Desk.li), 0) ThenBlock: { ReturnValue(Desk.li) }
             Desk.li = Add(Desk.li, 1)
         }
         ReturnValue(mx)
@@ -923,7 +923,7 @@ Function.Desk_CopyLog {
                 SystemCall(1, Desk.fd, Add(Desk.mp, Desk.wi), Subtract(Desk.li, Desk.wi), 0, 0)
             }
             IfCondition LessThan(Desk.sx, Desk.oldh) ThenBlock: {
-                SetByte(Desk.line, 0, 10)
+                WRMEM_8(Desk.line, 0, 10)
                 SystemCall(1, Desk.fd, Desk.line, 1, 0, 0)
             }
             Desk.sx = Add(Desk.sx, 1)
@@ -972,11 +972,11 @@ Function.Desk_LoadQuotes {
         IfCondition LessEqual(Desk.n, 0) ThenBlock: { ReturnValue(0) }
         Desk.i = 0
         WhileLoop LessThan(Desk.i, Subtract(Desk.n, 3)) {
-            IfCondition EqualTo(GetByte(Desk.qbuf, Desk.i), 125) ThenBlock: {
-                IfCondition EqualTo(GetByte(Desk.qbuf, Add(Desk.i, 1)), 10) ThenBlock: {
-                    IfCondition EqualTo(GetByte(Desk.qbuf, Add(Desk.i, 2)), 10) ThenBlock: {
-                        IfCondition EqualTo(GetByte(Desk.qbuf, Add(Desk.i, 3)), 123) ThenBlock: {
-                            SetByte(Desk.qbuf, Add(Desk.i, 1), 0)
+            IfCondition EqualTo(RDMEM_8(Desk.qbuf, Desk.i), 125) ThenBlock: {
+                IfCondition EqualTo(RDMEM_8(Desk.qbuf, Add(Desk.i, 1)), 10) ThenBlock: {
+                    IfCondition EqualTo(RDMEM_8(Desk.qbuf, Add(Desk.i, 2)), 10) ThenBlock: {
+                        IfCondition EqualTo(RDMEM_8(Desk.qbuf, Add(Desk.i, 3)), 123) ThenBlock: {
+                            WRMEM_8(Desk.qbuf, Add(Desk.i, 1), 0)
                             Desk.i = Desk.n
                         }
                     }
@@ -984,7 +984,7 @@ Function.Desk_LoadQuotes {
             }
             Desk.i = Add(Desk.i, 1)
         }
-        SetByte(Desk.qbuf, Desk.n, 0)
+        WRMEM_8(Desk.qbuf, Desk.n, 0)
         Desk.mp = ParseJSON(Desk.qbuf)
         IfCondition EqualTo(Desk.mp, 0) ThenBlock: { ReturnValue(0) }
         Desk.mp = JSON.AsObject(Desk.mp)
@@ -1038,13 +1038,13 @@ Function.Desk_DrawThinkLamp {
         WhileLoop LessThan(Desk.i, Desk.li) {
             Desk.c = Modulo(Add(Desk.wk, Desk.i), Desk.oldw)
             IfCondition LessThan(Desk.c, Desk.slen) ThenBlock: {
-                SetByte(Desk.wbuf, Desk.i, GetByte(Desk.mp, Desk.c))
+                WRMEM_8(Desk.wbuf, Desk.i, RDMEM_8(Desk.mp, Desk.c))
             } ElseBlock: {
-                SetByte(Desk.wbuf, Desk.i, GetByte(" *** ", Subtract(Desk.c, Desk.slen)))
+                WRMEM_8(Desk.wbuf, Desk.i, RDMEM_8(" *** ", Subtract(Desk.c, Desk.slen)))
             }
             Desk.i = Add(Desk.i, 1)
         }
-        SetByte(Desk.wbuf, Desk.i, 0)
+        WRMEM_8(Desk.wbuf, Desk.i, 0)
         Desk.n = Desk_FitCount(Desk.wbuf, Desk.sa)
         Desk_DrawTxtN(Add(x, 24), y, Desk.wbuf, Desk.n, FB_RGB(176, 156, 112))
     }
@@ -1057,7 +1057,7 @@ Function.Desk_Dbg {
         IfCondition GreaterEqual(Desk.fd, 0) ThenBlock: {
             SystemCall(1, Desk.fd, "[desk] ", 7, 0, 0)
             SystemCall(1, Desk.fd, msg, StringLength(msg), 0, 0)
-            SetByte(Desk.line, 0, 10)
+            WRMEM_8(Desk.line, 0, 10)
             SystemCall(1, Desk.fd, Desk.line, 1, 0, 0)
             SystemCall(3, Desk.fd, 0, 0, 0, 0)
         }
@@ -1070,12 +1070,12 @@ Function.Desk_CopyZ {
     Body: {
         Desk.i = 0
         WhileLoop LessThan(Desk.i, 80) {
-            Desk.c = GetByte(src, Desk.i)
-            SetByte(dst, Desk.i, Desk.c)
+            Desk.c = RDMEM_8(src, Desk.i)
+            WRMEM_8(dst, Desk.i, Desk.c)
             IfCondition EqualTo(Desk.c, 0) ThenBlock: { ReturnValue(0) }
             Desk.i = Add(Desk.i, 1)
         }
-        SetByte(dst, 79, 0)
+        WRMEM_8(dst, 79, 0)
     }
 }
 
@@ -1086,12 +1086,12 @@ Function.Desk_CopyLine {
         mx = Subtract(Desk.lln, 1)
         Desk.i = 0
         WhileLoop LessThan(Desk.i, mx) {
-            Desk.c = GetByte(src, Desk.i)
-            SetByte(dst, Desk.i, Desk.c)
+            Desk.c = RDMEM_8(src, Desk.i)
+            WRMEM_8(dst, Desk.i, Desk.c)
             IfCondition EqualTo(Desk.c, 0) ThenBlock: { ReturnValue(0) }
             Desk.i = Add(Desk.i, 1)
         }
-        SetByte(dst, mx, 0)
+        WRMEM_8(dst, mx, 0)
     }
 }
 
@@ -1140,7 +1140,7 @@ Function.Desk_WrapWidth {
 Function.Desk_WrapFlush {
     Input: kind: Integer
     Body: {
-        SetByte(Desk.wbuf, Desk.wi, 0)
+        WRMEM_8(Desk.wbuf, Desk.wi, 0)
         IfCondition EqualTo(kind, 1) ThenBlock: { Desk_ThinkPush(Desk.wbuf) }
         ElseBlock: { Desk_LogPush(Desk.wbuf) }
         Desk.wi = 0
@@ -1164,7 +1164,7 @@ Function.Desk_WrapReset {
         IfCondition EqualTo(Desk.wbuf, 0) ThenBlock: { Desk.wbuf = Allocate(256) }
         Desk.wi = 0
         Desk.h2 = -1
-        SetByte(Desk.wbuf, 0, 0)
+        WRMEM_8(Desk.wbuf, 0, 0)
     }
 }
 
@@ -1173,15 +1173,15 @@ Function.Desk_WrapPrefix {
     Body: {
         IfCondition EqualTo(pre, 0) ThenBlock: { ReturnValue(0) }
         Desk.i = 0
-        Desk.c = GetByte(pre, 0)
+        Desk.c = RDMEM_8(pre, 0)
         WhileLoop And(NotEqual(Desk.c, 0), LessThan(Desk.wi, Subtract(Desk.lln, 2))) {
-            SetByte(Desk.wbuf, Desk.wi, Desk.c)
+            WRMEM_8(Desk.wbuf, Desk.wi, Desk.c)
             IfCondition EqualTo(Desk.c, 32) ThenBlock: { Desk.h2 = Desk.wi }
             Desk.wi = Add(Desk.wi, 1)
             Desk.i = Add(Desk.i, 1)
-            Desk.c = GetByte(pre, Desk.i)
+            Desk.c = RDMEM_8(pre, Desk.i)
         }
-        SetByte(Desk.wbuf, Desk.wi, 0)
+        WRMEM_8(Desk.wbuf, Desk.wi, 0)
     }
 }
 
@@ -1206,7 +1206,7 @@ Function.Desk_WrapCarry {
         Desk.n = 0
         Desk.i = Add(Desk.oldh, 1)
         WhileLoop LessThan(Desk.i, Desk.oldw) {
-            SetByte(Desk.wbuf, Desk.n, GetByte(Desk.wbuf, Desk.i))
+            WRMEM_8(Desk.wbuf, Desk.n, RDMEM_8(Desk.wbuf, Desk.i))
             Desk.n = Add(Desk.n, 1)
             Desk.i = Add(Desk.i, 1)
         }
@@ -1214,10 +1214,10 @@ Function.Desk_WrapCarry {
         Desk.h2 = -1
         Desk.i = 0
         WhileLoop LessThan(Desk.i, Desk.wi) {
-            IfCondition EqualTo(GetByte(Desk.wbuf, Desk.i), 32) ThenBlock: { Desk.h2 = Desk.i }
+            IfCondition EqualTo(RDMEM_8(Desk.wbuf, Desk.i), 32) ThenBlock: { Desk.h2 = Desk.i }
             Desk.i = Add(Desk.i, 1)
         }
-        SetByte(Desk.wbuf, Desk.wi, 0)
+        WRMEM_8(Desk.wbuf, Desk.wi, 0)
     }
 }
 
@@ -1225,44 +1225,44 @@ Function.Desk_WrapPut {
     Body: {
         Desk.kch = Desk.c
         IfCondition And(EqualTo(Desk.kch, 32), EqualTo(Desk.wi, 0)) ThenBlock: { ReturnValue(0) }
-        SetByte(Desk.wbuf, Desk.wi, Desk.kch)
+        WRMEM_8(Desk.wbuf, Desk.wi, Desk.kch)
         IfCondition EqualTo(Desk_WrapFits(), 1) ThenBlock: {
             IfCondition EqualTo(Desk.kch, 32) ThenBlock: { Desk.h2 = Desk.wi }
             Desk.wi = Add(Desk.wi, 1)
-            SetByte(Desk.wbuf, Desk.wi, 0)
+            WRMEM_8(Desk.wbuf, Desk.wi, 0)
             ReturnValue(1)
         }
         IfCondition EqualTo(Desk.wi, 0) ThenBlock: {
             Desk.wi = 1
-            SetByte(Desk.wbuf, 1, 0)
+            WRMEM_8(Desk.wbuf, 1, 0)
             Desk_WrapFlush(Desk.wk)
             ReturnValue(1)
         }
         IfCondition GreaterEqual(Desk.h2, 0) ThenBlock: {
             Desk.oldh = Desk.h2
             Desk.oldw = Desk.wi
-            SetByte(Desk.wbuf, Desk.oldh, 0)
+            WRMEM_8(Desk.wbuf, Desk.oldh, 0)
             Desk.wi = Desk.oldh
             Desk_WrapEmit(Desk.wk)
             Desk_WrapCarry()
         }
         ElseBlock: {
-            SetByte(Desk.wbuf, Desk.wi, 0)
+            WRMEM_8(Desk.wbuf, Desk.wi, 0)
             Desk_WrapFlush(Desk.wk)
         }
         IfCondition And(EqualTo(Desk.kch, 32), EqualTo(Desk.wi, 0)) ThenBlock: { ReturnValue(1) }
-        SetByte(Desk.wbuf, Desk.wi, Desk.kch)
+        WRMEM_8(Desk.wbuf, Desk.wi, Desk.kch)
         IfCondition EqualTo(Desk_WrapFits(), 0) ThenBlock: {
             IfCondition GreaterThan(Desk.wi, 0) ThenBlock: {
-                SetByte(Desk.wbuf, Desk.wi, 0)
+                WRMEM_8(Desk.wbuf, Desk.wi, 0)
                 Desk_WrapFlush(Desk.wk)
-                SetByte(Desk.wbuf, 0, Desk.kch)
+                WRMEM_8(Desk.wbuf, 0, Desk.kch)
                 Desk.wi = 0
             }
         }
         IfCondition EqualTo(Desk.kch, 32) ThenBlock: { Desk.h2 = Desk.wi }
         Desk.wi = Add(Desk.wi, 1)
-        SetByte(Desk.wbuf, Desk.wi, 0)
+        WRMEM_8(Desk.wbuf, Desk.wi, 0)
         ReturnValue(1)
     }
 }
@@ -1278,13 +1278,13 @@ Function.Desk_WrapFeed {
         Desk.wk = kind
         Desk.wx = 0
         WhileLoop LessThan(Desk.wx, Desk.slen) {
-            Desk.c = GetByte(src, Desk.wx)
+            Desk.c = RDMEM_8(src, Desk.wx)
             Desk.wx = Add(Desk.wx, 1)
             IfCondition GreaterEqual(Desk.c, 128) ThenBlock: {
                 u1 = 0
                 u2 = 0
-                IfCondition LessThan(Desk.wx, Desk.slen) ThenBlock: { u1 = GetByte(src, Desk.wx) }
-                IfCondition LessThan(Add(Desk.wx, 1), Desk.slen) ThenBlock: { u2 = GetByte(src, Add(Desk.wx, 1)) }
+                IfCondition LessThan(Desk.wx, Desk.slen) ThenBlock: { u1 = RDMEM_8(src, Desk.wx) }
+                IfCondition LessThan(Add(Desk.wx, 1), Desk.slen) ThenBlock: { u2 = RDMEM_8(src, Add(Desk.wx, 1)) }
                 IfCondition And(EqualTo(Desk.c, 226), EqualTo(u1, 128)) ThenBlock: {
                     IfCondition Or(EqualTo(u2, 152), EqualTo(u2, 153)) ThenBlock: { Desk.c = 39 }
                     IfCondition Or(EqualTo(u2, 156), EqualTo(u2, 157)) ThenBlock: { Desk.c = 34 }
@@ -1363,8 +1363,8 @@ Function.Desk_LogBlank {
     Body: {
         IfCondition EqualTo(Desk.logn, 0) ThenBlock: { ReturnValue(0) }
         Desk.mp = Add(Desk.logbase, Multiply(Subtract(Desk.logn, 1), Desk.lln))
-        IfCondition EqualTo(GetByte(Desk.mp, 0), 0) ThenBlock: { ReturnValue(0) }
-        SetByte(Desk.line, 0, 0)
+        IfCondition EqualTo(RDMEM_8(Desk.mp, 0), 0) ThenBlock: { ReturnValue(0) }
+        WRMEM_8(Desk.line, 0, 0)
         Desk_LogPush(Desk.line)
     }
 }
@@ -1395,7 +1395,7 @@ Function.Desk_KeyRet {
         AppDesk.Raise(Desk.chat)
         IfCondition EqualTo(InputBar.Len(), 0) ThenBlock: { ReturnValue(0) }
         IfCondition EqualTo(Desk.chose, 0) ThenBlock: {
-            Desk.c = GetByte(InputBar.Text(), 0)
+            Desk.c = RDMEM_8(InputBar.Text(), 0)
             Desk.kind = 0
             IfCondition EqualTo(InputBar.Len(), 1) ThenBlock: {
                 IfCondition Or(EqualTo(Desk.c, 49), Or(EqualTo(Desk.c, 110), EqualTo(Desk.c, 78))) ThenBlock: { Desk.kind = 1 }
@@ -1435,15 +1435,15 @@ Function.Desk_KeyRet {
         IfCondition GreaterEqual(Desk.curmod, 0) ThenBlock: {
             Desk.fd = SystemCall(2, "/tmp/halcode_app/model.txt", 577, 420, 0)
             IfCondition GreaterEqual(Desk.fd, 0) ThenBlock: {
-                Desk.mp = Dereference(Add(Desk.modptr, Multiply(Desk.curmod, 8)))
+                Desk.mp = RDMEM_64(Add(Desk.modptr, Multiply(Desk.curmod, 8)))
                 SystemCall(1, Desk.fd, Desk.mp, StringLength(Desk.mp), 0, 0)
                 SystemCall(3, Desk.fd, 0, 0, 0, 0)
             }
         }
         Desk.fd = SystemCall(2, "/tmp/halcode_app/go.txt", 577, 420, 0)
         IfCondition GreaterEqual(Desk.fd, 0) ThenBlock: {
-            SetByte(Desk.line, 0, 49)
-            SetByte(Desk.line, 1, 10)
+            WRMEM_8(Desk.line, 0, 49)
+            WRMEM_8(Desk.line, 1, 10)
             SystemCall(1, Desk.fd, Desk.line, 2, 0, 0)
             SystemCall(3, Desk.fd, 0, 0, 0, 0)
         }
@@ -1467,7 +1467,7 @@ Function.Desk_PollReply {
         WhileLoop GreaterThan(Desk.n, 0) {
             Desk.n = SystemCall(0, Desk.fd, Desk.rbuf, 4095, 0, 0)
             IfCondition GreaterThan(Desk.n, 0) ThenBlock: {
-                SetByte(Desk.rbuf, Desk.n, 0)
+                WRMEM_8(Desk.rbuf, Desk.n, 0)
                 Desk_WrapFeed(Desk.rbuf, Desk.n, 0, wpx)
                 Desk.i = 1
             }
@@ -1501,7 +1501,7 @@ Function.Desk_PollThink {
         WhileLoop GreaterThan(Desk.n, 0) {
             Desk.n = SystemCall(0, Desk.fd, Desk.rbuf, 4095, 0, 0)
             IfCondition GreaterThan(Desk.n, 0) ThenBlock: {
-                SetByte(Desk.rbuf, Desk.n, 0)
+                WRMEM_8(Desk.rbuf, Desk.n, 0)
                 Desk_WrapFeed(Desk.rbuf, Desk.n, 1, wpx)
                 Desk.i = 1
             }
@@ -1537,12 +1537,12 @@ Function.Desk_PollPaste {
                 IfCondition EqualTo(Desk.kmode, 1) ThenBlock: {
                     Desk.x = 0
                     WhileLoop LessThan(Desk.x, Desk.n) {
-                        Desk_KeyPush(GetByte(Desk.rbuf, Desk.x))
+                        Desk_KeyPush(RDMEM_8(Desk.rbuf, Desk.x))
                         Desk.x = Add(Desk.x, 1)
                     }
                 }
                 ElseBlock: {
-                    SetByte(Desk.rbuf, Desk.n, 0)
+                    WRMEM_8(Desk.rbuf, Desk.n, 0)
                     InputBar.Paste(Desk.rbuf)
                 }
                 Desk.i = 1
@@ -1607,51 +1607,51 @@ Function.Desk_PollPickup {
         Desk.n = SystemCall(0, Desk.fd, Desk.pick, 2047, 0, 0)
         SystemCall(3, Desk.fd, 0, 0, 0, 0)
         IfCondition LessEqual(Desk.n, 0) ThenBlock: { ReturnValue(0) }
-        SetByte(Desk.pick, Desk.n, 0)
+        WRMEM_8(Desk.pick, Desk.n, 0)
         Desk.fd = SystemCall(2, "/tmp/halcode_app/pickup.txt", 577, 420, 0)
         IfCondition GreaterEqual(Desk.fd, 0) ThenBlock: { SystemCall(3, Desk.fd, 0, 0, 0, 0) }
         Desk.sesn = 0
         Desk.x = 0
         WhileLoop LessThan(Desk.x, Desk.n) {
             Desk.i = Desk.x
-            WhileLoop And(LessThan(Desk.i, Desk.n), NotEqual(GetByte(Desk.pick, Desk.i), 10)) {
+            WhileLoop And(LessThan(Desk.i, Desk.n), NotEqual(RDMEM_8(Desk.pick, Desk.i), 10)) {
                 Desk.i = Add(Desk.i, 1)
             }
-            SetByte(Desk.pick, Desk.i, 0)
-            Desk.c = GetByte(Desk.pick, Desk.x)
+            WRMEM_8(Desk.pick, Desk.i, 0)
+            Desk.c = RDMEM_8(Desk.pick, Desk.x)
             // Records are "P ", "T ", "W ", "E ", "S ".
             // A bare PATH=/boot/home matched P and showed TH=/boot/home.
-            IfCondition And(EqualTo(Desk.c, 80), EqualTo(GetByte(Desk.pick, Add(Desk.x, 1)), 32)) ThenBlock: {
+            IfCondition And(EqualTo(Desk.c, 80), EqualTo(RDMEM_8(Desk.pick, Add(Desk.x, 1)), 32)) ThenBlock: {
                 Desk_CopyZ(Desk.proj, Add(Desk.pick, Add(Desk.x, 2)))
             }
-            IfCondition And(EqualTo(Desk.c, 84), EqualTo(GetByte(Desk.pick, Add(Desk.x, 1)), 32)) ThenBlock: {
+            IfCondition And(EqualTo(Desk.c, 84), EqualTo(RDMEM_8(Desk.pick, Add(Desk.x, 1)), 32)) ThenBlock: {
                 Desk_CopyZ(Desk.thread, Add(Desk.pick, Add(Desk.x, 2)))
             }
-            IfCondition And(EqualTo(Desk.c, 87), EqualTo(GetByte(Desk.pick, Add(Desk.x, 1)), 32)) ThenBlock: {
+            IfCondition And(EqualTo(Desk.c, 87), EqualTo(RDMEM_8(Desk.pick, Add(Desk.x, 1)), 32)) ThenBlock: {
                 Desk.w = StringLength(Add(Desk.pick, Add(Desk.x, 2)))
                 IfCondition GreaterThan(Desk.w, 199) ThenBlock: { Desk.w = 199 }
                 Desk.h2 = 0
                 WhileLoop LessThan(Desk.h2, Desk.w) {
-                    SetByte(Desk.state, Desk.h2, GetByte(Desk.pick, Add(Add(Desk.x, 2), Desk.h2)))
+                    WRMEM_8(Desk.state, Desk.h2, RDMEM_8(Desk.pick, Add(Add(Desk.x, 2), Desk.h2)))
                     Desk.h2 = Add(Desk.h2, 1)
                 }
-                SetByte(Desk.state, Desk.w, 0)
+                WRMEM_8(Desk.state, Desk.w, 0)
             }
-            IfCondition And(EqualTo(Desk.c, 69), EqualTo(GetByte(Desk.pick, Add(Desk.x, 1)), 32)) ThenBlock: {
+            IfCondition And(EqualTo(Desk.c, 69), EqualTo(RDMEM_8(Desk.pick, Add(Desk.x, 1)), 32)) ThenBlock: {
                 Desk_CopyZ(Desk.line, Add(Desk.pick, Add(Desk.x, 2)))
                 Desk_LogPush(Desk.line)
             }
-            IfCondition And(EqualTo(Desk.c, 83), EqualTo(GetByte(Desk.pick, Add(Desk.x, 1)), 32)) ThenBlock: {
+            IfCondition And(EqualTo(Desk.c, 83), EqualTo(RDMEM_8(Desk.pick, Add(Desk.x, 1)), 32)) ThenBlock: {
                 IfCondition LessThan(Desk.sesn, 8) ThenBlock: {
                 Desk_CopyZ(Add(Desk.sesbase, Multiply(Desk.sesn, 81)), Add(Desk.pick, Add(Desk.x, 2)))
                 Desk.h2 = 0
-                WhileLoop And(LessThan(Desk.h2, 40), NotEqual(GetByte(Desk.pick, Add(Add(Desk.x, 2), Desk.h2)), 0)) {
-                    Desk.c = GetByte(Desk.pick, Add(Add(Desk.x, 2), Desk.h2))
+                WhileLoop And(LessThan(Desk.h2, 40), NotEqual(RDMEM_8(Desk.pick, Add(Add(Desk.x, 2), Desk.h2)), 0)) {
+                    Desk.c = RDMEM_8(Desk.pick, Add(Add(Desk.x, 2), Desk.h2))
                     IfCondition EqualTo(Desk.c, 32) ThenBlock: { BreakLoop }
-                    SetByte(Add(Desk.sesids, Multiply(Desk.sesn, 81)), Desk.h2, Desk.c)
+                    WRMEM_8(Add(Desk.sesids, Multiply(Desk.sesn, 81)), Desk.h2, Desk.c)
                     Desk.h2 = Add(Desk.h2, 1)
                 }
-                SetByte(Add(Desk.sesids, Multiply(Desk.sesn, 81)), Desk.h2, 0)
+                WRMEM_8(Add(Desk.sesids, Multiply(Desk.sesn, 81)), Desk.h2, 0)
                 Desk.sesn = Add(Desk.sesn, 1)
                 }
             }
@@ -1695,16 +1695,16 @@ Function.Desk_Present {
         Desk.i = Desk.gen
         IfCondition LessThan(Desk.i, 1) ThenBlock: { Desk.i = 1 }
         WhileLoop GreaterThan(Desk.i, 0) {
-            SetByte(Add(Desk.genb, 16), Desk.n, Add(48, Modulo(Desk.i, 10)))
+            WRMEM_8(Add(Desk.genb, 16), Desk.n, Add(48, Modulo(Desk.i, 10)))
             Desk.n = Add(Desk.n, 1)
             Desk.i = Divide(Desk.i, 10)
         }
         Desk.x = 0
         WhileLoop LessThan(Desk.x, Desk.n) {
-            SetByte(Desk.genb, Desk.x, GetByte(Add(Desk.genb, 16), Subtract(Subtract(Desk.n, 1), Desk.x)))
+            WRMEM_8(Desk.genb, Desk.x, RDMEM_8(Add(Desk.genb, 16), Subtract(Subtract(Desk.n, 1), Desk.x)))
             Desk.x = Add(Desk.x, 1)
         }
-        SetByte(Desk.genb, Desk.n, 10)
+        WRMEM_8(Desk.genb, Desk.n, 10)
         Desk.fd = SystemCall(2, "/tmp/halcode_app/gen.tmp", 577, 420, 0)
         IfCondition LessThan(Desk.fd, 0) ThenBlock: { ReturnValue(0) }
         SystemCall(1, Desk.fd, Desk.genb, Add(Desk.n, 1), 0, 0)
@@ -1730,7 +1730,7 @@ Function.Desk_DrawBg {
         FB_FillRect(0, 0, FB.width, 28, FB_RGB(14, 56, 58))
         Desk_DrawTxt(12, 8, "HALCODE GTK", FB_RGB(0, 196, 198))
         IfCondition And(GreaterThan(Desk.nmod, 0), GreaterEqual(Desk.curmod, 0)) ThenBlock: {
-            Desk.mp = Dereference(Add(Desk.modptr, Multiply(Desk.curmod, 8)))
+            Desk.mp = RDMEM_64(Add(Desk.modptr, Multiply(Desk.curmod, 8)))
             Desk_DrawTxt(140, 8, Desk.mp, FB_RGB(197, 203, 216))
         }
         FB_FillRect(0, Subtract(FB.height, 28), FB.width, 28, FB_RGB(16, 20, 28))
@@ -1889,7 +1889,7 @@ Function.Desk_DrawContent {
                 Desk.sa = 0
                 Desk.i = 0
                 WhileLoop LessThan(Desk.i, Desk.nmod) {
-                    Desk.mp = Dereference(Add(Desk.modptr, Multiply(Desk.i, 8)))
+                    Desk.mp = RDMEM_64(Add(Desk.modptr, Multiply(Desk.i, 8)))
                     IfCondition EqualTo(Desk_SpecProv(Desk.mp, Add(Desk.prvbase, Multiply(Desk.curprv, 16))), 1) ThenBlock: {
                         Desk.sa = Add(Desk.sa, 1)
                     }
@@ -1906,7 +1906,7 @@ Function.Desk_DrawContent {
                 Desk.sx = 0
                 Desk.i = 0
                 WhileLoop LessThan(Desk.i, Desk.nmod) {
-                    Desk.mp = Dereference(Add(Desk.modptr, Multiply(Desk.i, 8)))
+                    Desk.mp = RDMEM_64(Add(Desk.modptr, Multiply(Desk.i, 8)))
                     IfCondition EqualTo(Desk_SpecProv(Desk.mp, Add(Desk.prvbase, Multiply(Desk.curprv, 16))), 1) ThenBlock: {
                         IfCondition GreaterEqual(Desk.sx, Desk.modoff) ThenBlock: {
                             IfCondition LessThan(Desk.row, Desk.li) ThenBlock: {
@@ -1960,12 +1960,12 @@ Function.Desk_DrawContent {
                 Desk_CopyZ(Desk.line, "project: ")
                 Desk.i = StringLength(Desk.line)
                 Desk.x = 0
-                WhileLoop And(LessThan(Desk.i, 78), NotEqual(GetByte(Desk.proj, Desk.x), 0)) {
-                    SetByte(Desk.line, Desk.i, GetByte(Desk.proj, Desk.x))
+                WhileLoop And(LessThan(Desk.i, 78), NotEqual(RDMEM_8(Desk.proj, Desk.x), 0)) {
+                    WRMEM_8(Desk.line, Desk.i, RDMEM_8(Desk.proj, Desk.x))
                     Desk.i = Add(Desk.i, 1)
                     Desk.x = Add(Desk.x, 1)
                 }
-                SetByte(Desk.line, Desk.i, 0)
+                WRMEM_8(Desk.line, Desk.i, 0)
                 Desk_DrawTxt(Add(Desk.cx, 12), Add(Desk.cy, 92), Desk.line, FB_RGB(0, 196, 198))
             }
             ElseBlock: {
@@ -1975,12 +1975,12 @@ Function.Desk_DrawContent {
                 Desk_CopyZ(Desk.line, "thread: ")
                 Desk.i = StringLength(Desk.line)
                 Desk.x = 0
-                WhileLoop And(LessThan(Desk.i, 78), NotEqual(GetByte(Desk.thread, Desk.x), 0)) {
-                    SetByte(Desk.line, Desk.i, GetByte(Desk.thread, Desk.x))
+                WhileLoop And(LessThan(Desk.i, 78), NotEqual(RDMEM_8(Desk.thread, Desk.x), 0)) {
+                    WRMEM_8(Desk.line, Desk.i, RDMEM_8(Desk.thread, Desk.x))
                     Desk.i = Add(Desk.i, 1)
                     Desk.x = Add(Desk.x, 1)
                 }
-                SetByte(Desk.line, Desk.i, 0)
+                WRMEM_8(Desk.line, Desk.i, 0)
                 Desk_DrawTxt(Add(Desk.cx, 12), Add(Desk.cy, 108), Desk.line, FB_RGB(0, 196, 198))
             }
             ElseBlock: {
@@ -2279,7 +2279,7 @@ Function.Desk_PollPtr {
         Desk.n = SystemCall(0, Desk.fd, Desk.rbuf, 2047, 0, 0)
         SystemCall(3, Desk.fd, 0, 0, 0, 0)
         IfCondition LessEqual(Desk.n, 0) ThenBlock: { ReturnValue(0) }
-        SetByte(Desk.rbuf, Desk.n, 0)
+        WRMEM_8(Desk.rbuf, Desk.n, 0)
         Desk.fd = SystemCall(2, "/tmp/halcode_app/ptr.txt", 577, 420, 0)
         IfCondition GreaterEqual(Desk.fd, 0) ThenBlock: { SystemCall(3, Desk.fd, 0, 0, 0, 0) }
         Desk.pend = Desk.n
@@ -2288,17 +2288,17 @@ Function.Desk_PollPtr {
         PrintMessage("[desk] pollptr in\n")
         WhileLoop LessThan(Desk.poff, Desk.pend) {
             Desk.i = 0
-            WhileLoop And(LessThan(Desk.poff, Desk.pend), NotEqual(GetByte(Desk.rbuf, Desk.poff), 10)) {
+            WhileLoop And(LessThan(Desk.poff, Desk.pend), NotEqual(RDMEM_8(Desk.rbuf, Desk.poff), 10)) {
                 IfCondition LessThan(Desk.i, 79) ThenBlock: {
-                    SetByte(Desk.ptr, Desk.i, GetByte(Desk.rbuf, Desk.poff))
+                    WRMEM_8(Desk.ptr, Desk.i, RDMEM_8(Desk.rbuf, Desk.poff))
                     Desk.i = Add(Desk.i, 1)
                 }
                 Desk.poff = Add(Desk.poff, 1)
             }
-            IfCondition EqualTo(GetByte(Desk.rbuf, Desk.poff), 10) ThenBlock: { Desk.poff = Add(Desk.poff, 1) }
+            IfCondition EqualTo(RDMEM_8(Desk.rbuf, Desk.poff), 10) ThenBlock: { Desk.poff = Add(Desk.poff, 1) }
             IfCondition GreaterThan(Desk.i, 0) ThenBlock: {
-                SetByte(Desk.ptr, Desk.i, 0)
-                Desk.h2 = GetByte(Desk.ptr, 0)
+                WRMEM_8(Desk.ptr, Desk.i, 0)
+                Desk.h2 = RDMEM_8(Desk.ptr, 0)
                 IfCondition EqualTo(Desk_ParseXY(), 1) ThenBlock: {
                     Desk_PtrEvent()
                     Desk.c = 1
@@ -2319,10 +2319,10 @@ Function.Desk_PollCmd {
         Desk.n = SystemCall(0, Desk.fd, Desk.cmd, 79, 0, 0)
         SystemCall(3, Desk.fd, 0, 0, 0, 0)
         IfCondition LessEqual(Desk.n, 0) ThenBlock: { ReturnValue(0) }
-        SetByte(Desk.cmd, Desk.n, 0)
+        WRMEM_8(Desk.cmd, Desk.n, 0)
         Desk.fd = SystemCall(2, "/tmp/halcode_app/cmd.txt", 577, 420, 0)
         IfCondition GreaterEqual(Desk.fd, 0) ThenBlock: { SystemCall(3, Desk.fd, 0, 0, 0, 0) }
-        Desk.c = GetByte(Desk.cmd, 0)
+        Desk.c = RDMEM_8(Desk.cmd, 0)
         IfCondition EqualTo(Desk.c, 0) ThenBlock: { ReturnValue(0) }
         IfCondition EqualTo(Desk.c, 113) ThenBlock: { ReturnValue(1) }
         IfCondition EqualTo(Desk.c, 77) ThenBlock: {
@@ -2380,10 +2380,10 @@ Function.Desk_PollKeys {
         Desk.n = SystemCall(0, Desk.fd, Desk.keys, 79, 0, 0)
         SystemCall(3, Desk.fd, 0, 0, 0, 0)
         IfCondition LessEqual(Desk.n, 0) ThenBlock: { ReturnValue(0) }
-        SetByte(Desk.keys, Desk.n, 0)
+        WRMEM_8(Desk.keys, Desk.n, 0)
         Desk.fd = SystemCall(2, "/tmp/halcode_app/keys.txt", 577, 420, 0)
         IfCondition GreaterEqual(Desk.fd, 0) ThenBlock: { SystemCall(3, Desk.fd, 0, 0, 0, 0) }
-        Desk.c = GetByte(Desk.keys, 0)
+        Desk.c = RDMEM_8(Desk.keys, 0)
         IfCondition EqualTo(Desk.c, 0) ThenBlock: { ReturnValue(0) }
         IfCondition EqualTo(Desk.kmode, 1) ThenBlock: {
             IfCondition EqualTo(Desk.c, 101) ThenBlock: {
@@ -2403,7 +2403,7 @@ Function.Desk_PollKeys {
             IfCondition EqualTo(Desk.c, 98) ThenBlock: {
                 IfCondition GreaterThan(Desk.klen, 0) ThenBlock: {
                     Desk.klen = Subtract(Desk.klen, 1)
-                    SetByte(Desk.kbuf, Desk.klen, 0)
+                    WRMEM_8(Desk.kbuf, Desk.klen, 0)
                     Desk.dirty = 1
                 }
                 ReturnValue(1)
@@ -2626,7 +2626,7 @@ Function.Desk_ClickRow {
                     Desk.h2 = 0
                     Desk.i = 0
                     WhileLoop LessThan(Desk.i, Desk.nmod) {
-                        Desk.mp = Dereference(Add(Desk.modptr, Multiply(Desk.i, 8)))
+                        Desk.mp = RDMEM_64(Add(Desk.modptr, Multiply(Desk.i, 8)))
                         IfCondition EqualTo(Desk_SpecProv(Desk.mp, Add(Desk.prvbase, Multiply(Desk.curprv, 16))), 1) ThenBlock: {
                             IfCondition EqualTo(Desk.h2, Desk.row) ThenBlock: {
                                 Desk.curmod = Desk.i
@@ -2706,7 +2706,7 @@ Function.Desk_SpecName {
     Body: {
         Desk.n = 0
         WhileLoop LessThan(Desk.n, 80) {
-            Desk.c = GetByte(spec, Desk.n)
+            Desk.c = RDMEM_8(spec, Desk.n)
             IfCondition EqualTo(Desk.c, 0) ThenBlock: { ReturnValue(0) }
             IfCondition EqualTo(Desk.c, 58) ThenBlock: { ReturnValue(Add(Desk.n, 1)) }
             Desk.n = Add(Desk.n, 1)
@@ -2722,12 +2722,12 @@ Function.Desk_SpecProv {
     Body: {
         Desk.n = 0
         WhileLoop LessThan(Desk.n, 16) {
-            Desk.c = GetByte(prv, Desk.n)
+            Desk.c = RDMEM_8(prv, Desk.n)
             IfCondition EqualTo(Desk.c, 0) ThenBlock: {
-                IfCondition EqualTo(GetByte(spec, Desk.n), 58) ThenBlock: { ReturnValue(1) }
+                IfCondition EqualTo(RDMEM_8(spec, Desk.n), 58) ThenBlock: { ReturnValue(1) }
                 ReturnValue(0)
             }
-            IfCondition NotEqual(GetByte(spec, Desk.n), Desk.c) ThenBlock: { ReturnValue(0) }
+            IfCondition NotEqual(RDMEM_8(spec, Desk.n), Desk.c) ThenBlock: { ReturnValue(0) }
             Desk.n = Add(Desk.n, 1)
         }
         ReturnValue(0)
@@ -2741,25 +2741,25 @@ Function.Desk_FillProvs {
         Desk.curprv = -1
         Desk.i = 0
         WhileLoop LessThan(Desk.i, Desk.nmod) {
-            Desk.mp = Dereference(Add(Desk.modptr, Multiply(Desk.i, 8)))
+            Desk.mp = RDMEM_64(Add(Desk.modptr, Multiply(Desk.i, 8)))
             Desk.n = 0
-            WhileLoop And(LessThan(Desk.n, 15), And(NotEqual(GetByte(Desk.mp, Desk.n), 0), NotEqual(GetByte(Desk.mp, Desk.n), 58))) {
-                SetByte(Desk.line, Desk.n, GetByte(Desk.mp, Desk.n))
+            WhileLoop And(LessThan(Desk.n, 15), And(NotEqual(RDMEM_8(Desk.mp, Desk.n), 0), NotEqual(RDMEM_8(Desk.mp, Desk.n), 58))) {
+                WRMEM_8(Desk.line, Desk.n, RDMEM_8(Desk.mp, Desk.n))
                 Desk.n = Add(Desk.n, 1)
             }
-            SetByte(Desk.line, Desk.n, 0)
+            WRMEM_8(Desk.line, Desk.n, 0)
             Desk.h2 = 0
             Desk.x = 0
             WhileLoop LessThan(Desk.x, Desk.nprv) {
                 Desk.n = 0
                 Desk.c = 1
                 WhileLoop LessThan(Desk.n, 16) {
-                    IfCondition NotEqual(GetByte(Desk.line, Desk.n), GetByte(Add(Desk.prvbase, Multiply(Desk.x, 16)), Desk.n)) ThenBlock: {
+                    IfCondition NotEqual(RDMEM_8(Desk.line, Desk.n), RDMEM_8(Add(Desk.prvbase, Multiply(Desk.x, 16)), Desk.n)) ThenBlock: {
                         Desk.c = 0
                         Desk.n = 16
                     }
                     ElseBlock: {
-                        IfCondition EqualTo(GetByte(Desk.line, Desk.n), 0) ThenBlock: { Desk.n = 16 }
+                        IfCondition EqualTo(RDMEM_8(Desk.line, Desk.n), 0) ThenBlock: { Desk.n = 16 }
                         ElseBlock: { Desk.n = Add(Desk.n, 1) }
                     }
                 }
@@ -2769,7 +2769,7 @@ Function.Desk_FillProvs {
             IfCondition And(EqualTo(Desk.h2, 0), LessThan(Desk.nprv, 40)) ThenBlock: {
                 Desk.n = 0
                 WhileLoop LessThan(Desk.n, 16) {
-                    SetByte(Add(Desk.prvbase, Multiply(Desk.nprv, 16)), Desk.n, GetByte(Desk.line, Desk.n))
+                    WRMEM_8(Add(Desk.prvbase, Multiply(Desk.nprv, 16)), Desk.n, RDMEM_8(Desk.line, Desk.n))
                     Desk.n = Add(Desk.n, 1)
                 }
                 Desk.nprv = Add(Desk.nprv, 1)
@@ -2789,7 +2789,7 @@ Function.Desk_Stamp {
         SystemCall(3, Desk.fd, 0, 0, 0, 0)
         IfCondition LessEqual(Desk.n, 0) ThenBlock: { ReturnValue(0) }
         IfCondition GreaterThan(Desk.n, 31) ThenBlock: { Desk.n = 31 }
-        SetByte(Desk.rbuf, Desk.n, 0)
+        WRMEM_8(Desk.rbuf, Desk.n, 0)
         ReturnValue(Desk_Atoi(Desk.rbuf))
     }
 }
@@ -2805,7 +2805,7 @@ Function.Desk_ReadPicker {
         SystemCall(3, Desk.fd, 0, 0, 0, 0)
         IfCondition LessEqual(Desk.n, 0) ThenBlock: { ReturnValue(0) }
         IfCondition GreaterEqual(Desk.n, 200000) ThenBlock: { Desk.n = 199999 }
-        SetByte(Desk.pbuf, Desk.n, 0)
+        WRMEM_8(Desk.pbuf, Desk.n, 0)
         Desk.pend = Desk.n
         ReturnValue(1)
     }
@@ -2824,23 +2824,23 @@ Function.Desk_LoadPicker {
             Desk.sx = Desk.poff
             Desk.i = 0
             Desk.h2 = 0
-            WhileLoop And(LessThan(Desk.poff, Desk.pend), NotEqual(GetByte(Desk.pbuf, Desk.poff), 10)) {
-                IfCondition EqualTo(GetByte(Desk.pbuf, Desk.poff), 58) ThenBlock: { Desk.h2 = 1 }
+            WhileLoop And(LessThan(Desk.poff, Desk.pend), NotEqual(RDMEM_8(Desk.pbuf, Desk.poff), 10)) {
+                IfCondition EqualTo(RDMEM_8(Desk.pbuf, Desk.poff), 58) ThenBlock: { Desk.h2 = 1 }
                 Desk.i = Add(Desk.i, 1)
                 Desk.poff = Add(Desk.poff, 1)
             }
-            IfCondition EqualTo(GetByte(Desk.pbuf, Desk.poff), 10) ThenBlock: { Desk.poff = Add(Desk.poff, 1) }
+            IfCondition EqualTo(RDMEM_8(Desk.pbuf, Desk.poff), 10) ThenBlock: { Desk.poff = Add(Desk.poff, 1) }
             IfCondition GreaterThan(Desk.i, 0) ThenBlock: {
-                IfCondition NotEqual(GetByte(Desk.pbuf, Desk.sx), 35) ThenBlock: {
+                IfCondition NotEqual(RDMEM_8(Desk.pbuf, Desk.sx), 35) ThenBlock: {
                     IfCondition EqualTo(Desk.h2, 1) ThenBlock: {
                         Desk.mp = Allocate(160)
                         Desk.x = 0
                         WhileLoop And(LessThan(Desk.x, Desk.i), LessThan(Desk.x, 158)) {
-                            SetByte(Desk.mp, Desk.x, GetByte(Desk.pbuf, Add(Desk.sx, Desk.x)))
+                            WRMEM_8(Desk.mp, Desk.x, RDMEM_8(Desk.pbuf, Add(Desk.sx, Desk.x)))
                             Desk.x = Add(Desk.x, 1)
                         }
-                        SetByte(Desk.mp, Desk.x, 0)
-                        StoreValue(Add(Desk.modptr, Multiply(Desk.nmod, 8)), Desk.mp)
+                        WRMEM_8(Desk.mp, Desk.x, 0)
+                        WRMEM_64(Add(Desk.modptr, Multiply(Desk.nmod, 8)), Desk.mp)
                         Desk.nmod = Add(Desk.nmod, 1)
                     }
                 }
@@ -2855,8 +2855,8 @@ Function.Desk_FillModels {
         Desk.pgen = Desk_Stamp()
         IfCondition EqualTo(Desk_LoadPicker(), 0) ThenBlock: {
             Desk.modptr = Allocate(32)
-            StoreValue(Desk.modptr, "deepseek:deepseek-v4-pro")
-            StoreValue(Add(Desk.modptr, 8), "deepseek:deepseek-flash")
+            WRMEM_64(Desk.modptr, "deepseek:deepseek-v4-pro")
+            WRMEM_64(Add(Desk.modptr, 8), "deepseek:deepseek-flash")
             Desk.nmod = 2
             PrintMessage("[desk] models fallback\n")
         }
@@ -2962,12 +2962,12 @@ Function.Desk_PollSize {
         Desk.n = SystemCall(0, Desk.fd, Desk.rbuf, 63, 0, 0)
         SystemCall(3, Desk.fd, 0, 0, 0, 0)
         IfCondition LessEqual(Desk.n, 0) ThenBlock: { ReturnValue(0) }
-        SetByte(Desk.rbuf, Desk.n, 0)
+        WRMEM_8(Desk.rbuf, Desk.n, 0)
         nw = Desk_Atoi(Desk.rbuf)
         nh = 0
         Desk.i = 0
         WhileLoop LessThan(Desk.i, 60) {
-            Desk.c = GetByte(Desk.rbuf, Desk.i)
+            Desk.c = RDMEM_8(Desk.rbuf, Desk.i)
             IfCondition EqualTo(Desk.c, 0) ThenBlock: { Desk.i = 60 }
             ElseBlock: {
                 IfCondition EqualTo(Desk.c, 32) ThenBlock: {

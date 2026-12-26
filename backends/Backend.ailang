@@ -396,9 +396,9 @@ Function.Backend.LoadProviders {
             } ElseBlock: {
                 off = 0
                 WhileLoop LessThan(off, nb) {
-                    reclen = GetByte(dents, Add(off, 16))
-                    reclen = BitwiseOr(reclen, LeftShift(GetByte(dents, Add(off, 17)), 8))
-                    dtype  = GetByte(dents, Subtract(Add(off, reclen), 1))
+                    reclen = RDMEM_8(dents, Add(off, 16))
+                    reclen = BitwiseOr(reclen, LeftShift(RDMEM_8(dents, Add(off, 17)), 8))
+                    dtype  = RDMEM_8(dents, Subtract(Add(off, reclen), 1))
                     name   = Add(dents, Add(off, 18))
 
                     // DT_REG=8 on ext4; WSL2 NTFS may return DT_UNKNOWN=0 — accept both
@@ -421,7 +421,7 @@ Function.Backend.LoadProviders {
                                                     Subtract(BELoaderConst.FILE_BUF, 1), 0, 0)
                                     SystemCall(BELoaderSys.SYS_CLOSE, ffd, 0, 0, 0, 0)
                                     IfCondition GreaterThan(nr, 0) ThenBlock: {
-                                        SetByte(fbuf, nr, 0)
+                                        WRMEM_8(fbuf, nr, 0)
                                         obj = JSON.AsObject(ParseJSON(fbuf))
                                         IfCondition NotEqual(obj, 0) ThenBlock: {
                                             Array.Push(arr, obj)

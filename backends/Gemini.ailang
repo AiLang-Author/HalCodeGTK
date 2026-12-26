@@ -76,12 +76,12 @@ Function.Gemini.Init {
             args_ptr = Allocate(GEMINIConst.ARGS_BUF_SZ)
             sig_ptr  = Allocate(4096)
 
-            StoreValue(Add(slot, 0),  id_ptr)
-            StoreValue(Add(slot, 8),  name_ptr)
-            StoreValue(Add(slot, 16), args_ptr)
-            StoreValue(Add(slot, 24), 0)
-            StoreValue(Add(slot, 32), sig_ptr)
-            SetByte(sig_ptr, 0, 0)
+            WRMEM_64(Add(slot, 0),  id_ptr)
+            WRMEM_64(Add(slot, 8),  name_ptr)
+            WRMEM_64(Add(slot, 16), args_ptr)
+            WRMEM_64(Add(slot, 24), 0)
+            WRMEM_64(Add(slot, 32), sig_ptr)
+            WRMEM_8(sig_ptr, 0, 0)
 
             i = Add(i, 1)
         }
@@ -126,7 +126,7 @@ Function.Gemini.GetToolName {
     Body: {
         IfCondition GreaterEqual(i, GEMINIConst.MAX_TOOLS) ThenBlock: { ReturnValue(0) }
         slot = Add(GEMINIState.tool_slots, Multiply(i, 40))
-        ReturnValue(Dereference(Add(slot, 8)))
+        ReturnValue(RDMEM_64(Add(slot, 8)))
     }
 }
 
@@ -136,7 +136,7 @@ Function.Gemini.GetToolId {
     Body: {
         IfCondition GreaterEqual(i, GEMINIConst.MAX_TOOLS) ThenBlock: { ReturnValue(0) }
         slot = Add(GEMINIState.tool_slots, Multiply(i, 40))
-        ReturnValue(Dereference(Add(slot, 0)))
+        ReturnValue(RDMEM_64(Add(slot, 0)))
     }
 }
 
@@ -158,7 +158,7 @@ Function.Gemini.BuildHeaders {
                     nr = SystemCall(0, fd, buf, 8191, 0, 0)
                     SystemCall(3, fd, 0, 0, 0, 0)
                     IfCondition GreaterThan(nr, 0) ThenBlock: {
-                        SetByte(buf, nr, 0)
+                        WRMEM_8(buf, nr, 0)
                         parsed = ParseJSON(buf)
                         IfCondition NotEqual(parsed, 0) ThenBlock: {
                             obj = JSON.AsObject(parsed)
@@ -325,12 +325,12 @@ Function.Gemini.OnEvent {
                             used = GEMINIState.text_used
                             WhileLoop LessThan(i, clen) {
                                 IfCondition LessThan(used, Subtract(GEMINIConst.TEXT_BUF_SZ, 1)) ThenBlock: {
-                                    SetByte(GEMINIState.text_buf, used, GetByte(content, i))
+                                    WRMEM_8(GEMINIState.text_buf, used, RDMEM_8(content, i))
                                     used = Add(used, 1)
                                 }
                                 i = Add(i, 1)
                             }
-                            SetByte(GEMINIState.text_buf, used, 0)
+                            WRMEM_8(GEMINIState.text_buf, used, 0)
                             GEMINIState.text_used = used
 
                             UI.ChatPrint(content)
@@ -377,7 +377,7 @@ Function.Gemini_ParseToolCallDelta {
                 si = 0
                 WhileLoop LessThan(si, GEMINIState.tool_count) {
                     s2 = Add(GEMINIState.tool_slots, Multiply(si, 40))
-                    eid = Dereference(Add(s2, 0))
+                    eid = RDMEM_64(Add(s2, 0))
                     IfCondition NotEqual(eid, 0) ThenBlock: {
                         IfCondition EqualTo(StringCompare(eid, id_str), 0) ThenBlock: {
                             found = si
@@ -400,19 +400,19 @@ Function.Gemini_ParseToolCallDelta {
         }
 
         slot     = Add(GEMINIState.tool_slots, Multiply(actual_idx, 40))
-        id_ptr   = Dereference(Add(slot, 0))
-        name_ptr = Dereference(Add(slot, 8))
-        args_ptr = Dereference(Add(slot, 16))
-        args_used = Dereference(Add(slot, 24))
+        id_ptr   = RDMEM_64(Add(slot, 0))
+        name_ptr = RDMEM_64(Add(slot, 8))
+        args_ptr = RDMEM_64(Add(slot, 16))
+        args_used = RDMEM_64(Add(slot, 24))
 
         IfCondition NotEqual(id_str, 0) ThenBlock: {
             i = 0
             len = StringLength(id_str)
             WhileLoop LessThan(i, len) {
-                SetByte(id_ptr, i, GetByte(id_str, i))
+                WRMEM_8(id_ptr, i, RDMEM_8(id_str, i))
                 i = Add(i, 1)
             }
-            SetByte(id_ptr, len, 0)
+            WRMEM_8(id_ptr, len, 0)
         }
 
         fn_obj = JSON.GetObject(tc, "function")
@@ -422,10 +422,10 @@ Function.Gemini_ParseToolCallDelta {
                 j = 0
                 nlen = StringLength(name_str)
                 WhileLoop LessThan(j, nlen) {
-                    SetByte(name_ptr, j, GetByte(name_str, j))
+                    WRMEM_8(name_ptr, j, RDMEM_8(name_str, j))
                     j = Add(j, 1)
                 }
-                SetByte(name_ptr, nlen, 0)
+                WRMEM_8(name_ptr, nlen, 0)
                 msg = StringConcat("Preparing tool: ", name_str)
                 UI.ChatTag("⚙", msg, 8)
             }
@@ -436,13 +436,13 @@ Function.Gemini_ParseToolCallDelta {
                 alen = StringLength(args_str)
                 WhileLoop LessThan(k, alen) {
                     IfCondition LessThan(args_used, Subtract(GEMINIConst.ARGS_BUF_SZ, 1)) ThenBlock: {
-                        SetByte(args_ptr, args_used, GetByte(args_str, k))
+                        WRMEM_8(args_ptr, args_used, RDMEM_8(args_str, k))
                         args_used = Add(args_used, 1)
                     }
                     k = Add(k, 1)
                 }
-                SetByte(args_ptr, args_used, 0)
-                StoreValue(Add(slot, 24), args_used)
+                WRMEM_8(args_ptr, args_used, 0)
+                WRMEM_64(Add(slot, 24), args_used)
             }
 
             // Gemini 3.1 thinking models return thought_signature at
@@ -457,19 +457,19 @@ Function.Gemini_ParseToolCallDelta {
                 }
             }
             IfCondition NotEqual(sig_str, 0) ThenBlock: {
-                sig_ptr = Dereference(Add(slot, 32))
+                sig_ptr = RDMEM_64(Add(slot, 32))
                 slen = StringLength(sig_str)
                 sk = 0
                 WhileLoop LessThan(sk, slen) {
                     IfCondition LessThan(sk, 4095) ThenBlock: {
-                        SetByte(sig_ptr, sk, GetByte(sig_str, sk))
+                        WRMEM_8(sig_ptr, sk, RDMEM_8(sig_str, sk))
                     }
                     sk = Add(sk, 1)
                 }
                 IfCondition LessThan(slen, 4096) ThenBlock: {
-                    SetByte(sig_ptr, slen, 0)
+                    WRMEM_8(sig_ptr, slen, 0)
                 } ElseBlock: {
-                    SetByte(sig_ptr, 4095, 0)
+                    WRMEM_8(sig_ptr, 4095, 0)
                 }
             }
         }
@@ -497,9 +497,9 @@ Function.Gemini.GetPendingTools {
         i = 0
         WhileLoop LessThan(i, GEMINIState.tool_count) {
             slot = Add(GEMINIState.tool_slots, Multiply(i, 40))
-            id_ptr = Dereference(Add(slot, 0))
-            name_ptr = Dereference(Add(slot, 8))
-            args_ptr = Dereference(Add(slot, 16))
+            id_ptr = RDMEM_64(Add(slot, 0))
+            name_ptr = RDMEM_64(Add(slot, 8))
+            args_ptr = RDMEM_64(Add(slot, 16))
 
             tu = JSON.NewObject()
             JSON.SetString(tu, "id", id_ptr)
@@ -527,10 +527,10 @@ Function.Gemini_StrDup {
         dst = Allocate(Add(slen, 1))
         k = 0
         WhileLoop LessThan(k, slen) {
-            SetByte(dst, k, GetByte(src, k))
+            WRMEM_8(dst, k, RDMEM_8(src, k))
             k = Add(k, 1)
         }
-        SetByte(dst, slen, 0)
+        WRMEM_8(dst, slen, 0)
         ReturnValue(dst)
     }
 }
@@ -550,10 +550,10 @@ Function.Gemini_BuildAssistantMsgStr {
             WhileLoop LessThan(i, GEMINIState.tool_count) {
                 IfCondition GreaterThan(i, 0) ThenBlock: { s = StringConcat(s, ",") }
                 slot = Add(GEMINIState.tool_slots, Multiply(i, 40))
-                id_ptr   = Dereference(Add(slot, 0))
-                name_ptr = Dereference(Add(slot, 8))
-                args_ptr = Dereference(Add(slot, 16))
-                sig_ptr  = Dereference(Add(slot, 32))
+                id_ptr   = RDMEM_64(Add(slot, 0))
+                name_ptr = RDMEM_64(Add(slot, 8))
+                args_ptr = RDMEM_64(Add(slot, 16))
+                sig_ptr  = RDMEM_64(Add(slot, 32))
                 esc_id   = JSON.EscapeString(id_ptr)
                 esc_name = JSON.EscapeString(name_ptr)
                 safe_args = args_ptr
@@ -630,7 +630,7 @@ Function.Gemini.AppendToolResultsToHistory {
 
 Function.Gemini.Reset {
     Body: {
-        SetByte(GEMINIState.text_buf, 0, 0)
+        WRMEM_8(GEMINIState.text_buf, 0, 0)
         GEMINIState.text_used = 0
         GEMINIState.rc_chunk_count = 0
         GEMINIState.tool_count = 0
@@ -640,16 +640,16 @@ Function.Gemini.Reset {
         i = 0
         WhileLoop LessThan(i, GEMINIConst.MAX_TOOLS) {
             slot = Add(GEMINIState.tool_slots, Multiply(i, 40))
-            id_ptr   = Dereference(Add(slot, 0))
-            name_ptr = Dereference(Add(slot, 8))
-            args_ptr = Dereference(Add(slot, 16))
-            sig_ptr  = Dereference(Add(slot, 32))
+            id_ptr   = RDMEM_64(Add(slot, 0))
+            name_ptr = RDMEM_64(Add(slot, 8))
+            args_ptr = RDMEM_64(Add(slot, 16))
+            sig_ptr  = RDMEM_64(Add(slot, 32))
 
-            SetByte(id_ptr, 0, 0)
-            SetByte(name_ptr, 0, 0)
-            SetByte(args_ptr, 0, 0)
-            StoreValue(Add(slot, 24), 0)
-            IfCondition NotEqual(sig_ptr, 0) ThenBlock: { SetByte(sig_ptr, 0, 0) }
+            WRMEM_8(id_ptr, 0, 0)
+            WRMEM_8(name_ptr, 0, 0)
+            WRMEM_8(args_ptr, 0, 0)
+            WRMEM_64(Add(slot, 24), 0)
+            IfCondition NotEqual(sig_ptr, 0) ThenBlock: { WRMEM_8(sig_ptr, 0, 0) }
 
             i = Add(i, 1)
         }

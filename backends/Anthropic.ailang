@@ -104,13 +104,13 @@ Function.Anthropic.Init {
         AnthConst.ANTH_VERSION = "2023-06-01"
 
         AnthState.text_buf = Allocate(AnthConst.TEXT_BUF_SZ)
-        SetByte(AnthState.text_buf, 0, 0)
+        WRMEM_8(AnthState.text_buf, 0, 0)
         AnthState.text_used = 0
         AnthState.tool_blocks = JSON.NewArray()
         AnthState.current_kind = AnthBlockKind.NONE
         AnthState.current_tool = 0
         AnthState.tool_input_buf = Allocate(AnthConst.TOOL_INPUT_SZ)
-        SetByte(AnthState.tool_input_buf, 0, 0)
+        WRMEM_8(AnthState.tool_input_buf, 0, 0)
         AnthState.tool_input_used = 0
         // Parallel arrays of stable string copies for tool name/id —
         // sidesteps a JSON-lib hash-collision bug where reading "name"
@@ -143,10 +143,10 @@ Function.Anthropic_DupString {
         out = Allocate(Add(n, 1))
         i = 0
         WhileLoop LessThan(i, n) {
-            SetByte(out, i, GetByte(src, i))
+            WRMEM_8(out, i, RDMEM_8(src, i))
             i = Add(i, 1)
         }
-        SetByte(out, n, 0)
+        WRMEM_8(out, n, 0)
         ReturnValue(out)
     }
 }
@@ -344,8 +344,8 @@ Function.Anthropic.OnEvent {
                         // it by never re-reading from JSON for the name/id.
                         slot = AnthState.tool_count
                         IfCondition LessThan(slot, 32) ThenBlock: {
-                            StoreValue(Add(AnthState.tool_names, Multiply(slot, 8)), Anthropic_DupString(tname))
-                            StoreValue(Add(AnthState.tool_ids,   Multiply(slot, 8)), Anthropic_DupString(tid))
+                            WRMEM_64(Add(AnthState.tool_names, Multiply(slot, 8)), Anthropic_DupString(tname))
+                            WRMEM_64(Add(AnthState.tool_ids,   Multiply(slot, 8)), Anthropic_DupString(tid))
                             AnthState.tool_count = Add(slot, 1)
                         }
                         // Still build the JSON tool_use object for history,
@@ -356,7 +356,7 @@ Function.Anthropic.OnEvent {
                         IfCondition NotEqual(tname, 0) ThenBlock: { JSON.SetString(tu, "name", tname) }
                         AnthState.current_tool = tu
                         // Reset input accumulator
-                        SetByte(AnthState.tool_input_buf, 0, 0)
+                        WRMEM_8(AnthState.tool_input_buf, 0, 0)
                         AnthState.tool_input_used = 0
                     }
                 }
@@ -421,11 +421,11 @@ Function.Anthropic_OnTextDelta {
         IfCondition LessEqual(copy, 0) ThenBlock: { ReturnValue(0) }
         i = 0
         WhileLoop LessThan(i, copy) {
-            SetByte(AnthState.text_buf, Add(AnthState.text_used, i), GetByte(text, i))
+            WRMEM_8(AnthState.text_buf, Add(AnthState.text_used, i), RDMEM_8(text, i))
             i = Add(i, 1)
         }
         AnthState.text_used = Add(AnthState.text_used, copy)
-        SetByte(AnthState.text_buf, AnthState.text_used, 0)
+        WRMEM_8(AnthState.text_buf, AnthState.text_used, 0)
     }
 }
 
@@ -439,11 +439,11 @@ Function.Anthropic_AppendToolInput {
         IfCondition LessEqual(copy, 0) ThenBlock: { ReturnValue(0) }
         i = 0
         WhileLoop LessThan(i, copy) {
-            SetByte(AnthState.tool_input_buf, Add(AnthState.tool_input_used, i), GetByte(partial, i))
+            WRMEM_8(AnthState.tool_input_buf, Add(AnthState.tool_input_used, i), RDMEM_8(partial, i))
             i = Add(i, 1)
         }
         AnthState.tool_input_used = Add(AnthState.tool_input_used, copy)
-        SetByte(AnthState.tool_input_buf, AnthState.tool_input_used, 0)
+        WRMEM_8(AnthState.tool_input_buf, AnthState.tool_input_used, 0)
     }
 }
 
@@ -466,7 +466,7 @@ Function.Anthropic_FinalizeCurrentToolBlock {
         JSON.SetObject(AnthState.current_tool, "input", input_obj)
         JSON.PushObject(AnthState.tool_blocks, AnthState.current_tool)
         AnthState.current_tool = 0
-        SetByte(AnthState.tool_input_buf, 0, 0)
+        WRMEM_8(AnthState.tool_input_buf, 0, 0)
         AnthState.tool_input_used = 0
     }
 }
@@ -488,7 +488,7 @@ Function.Anthropic.GetToolName {
         IfCondition Or(LessThan(idx, 0), GreaterEqual(idx, AnthState.tool_count)) ThenBlock: {
             ReturnValue(0)
         }
-        ReturnValue(Dereference(Add(AnthState.tool_names, Multiply(idx, 8))))
+        ReturnValue(RDMEM_64(Add(AnthState.tool_names, Multiply(idx, 8))))
     }
 }
 
@@ -499,7 +499,7 @@ Function.Anthropic.GetToolId {
         IfCondition Or(LessThan(idx, 0), GreaterEqual(idx, AnthState.tool_count)) ThenBlock: {
             ReturnValue(0)
         }
-        ReturnValue(Dereference(Add(AnthState.tool_ids, Multiply(idx, 8))))
+        ReturnValue(RDMEM_64(Add(AnthState.tool_ids, Multiply(idx, 8))))
     }
 }
 
@@ -517,10 +517,10 @@ Function.Anthropic.CommitAssistantToHistory {
             txt_copy = Allocate(Add(AnthState.text_used, 1))
             i = 0
             WhileLoop LessThan(i, AnthState.text_used) {
-                SetByte(txt_copy, i, GetByte(AnthState.text_buf, i))
+                WRMEM_8(txt_copy, i, RDMEM_8(AnthState.text_buf, i))
                 i = Add(i, 1)
             }
-            SetByte(txt_copy, AnthState.text_used, 0)
+            WRMEM_8(txt_copy, AnthState.text_used, 0)
             JSON.SetString(text_block, "text", txt_copy)
             JSON.PushObject(content_arr, text_block)
         }
@@ -564,10 +564,10 @@ Function.Anthropic_StrDup {
         dst = Allocate(Add(slen, 1))
         k = 0
         WhileLoop LessThan(k, slen) {
-            SetByte(dst, k, GetByte(src, k))
+            WRMEM_8(dst, k, RDMEM_8(src, k))
             k = Add(k, 1)
         }
-        SetByte(dst, slen, 0)
+        WRMEM_8(dst, slen, 0)
         ReturnValue(dst)
     }
 }
@@ -631,12 +631,12 @@ Function.Anthropic.PrintUsage {
 Function.Anthropic.Reset {
     Body: {
         AnthState.text_used = 0
-        SetByte(AnthState.text_buf, 0, 0)
+        WRMEM_8(AnthState.text_buf, 0, 0)
         AnthState.tool_blocks = JSON.NewArray()
         AnthState.current_kind = AnthBlockKind.NONE
         AnthState.current_tool = 0
         AnthState.tool_input_used = 0
-        SetByte(AnthState.tool_input_buf, 0, 0)
+        WRMEM_8(AnthState.tool_input_buf, 0, 0)
         // Clear stable name/id stash for next turn
         MemorySet(AnthState.tool_names, 0, 256)
         MemorySet(AnthState.tool_ids, 0, 256)
